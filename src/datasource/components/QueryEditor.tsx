@@ -1,7 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2, QueryEditorProps } from '@grafana/data';
-import { Alert, Badge, Combobox, ComboboxOption, Field, Stack, Text, Toggletip, IconButton, useStyles2 } from '@grafana/ui';
+import {
+  Alert,
+  Badge,
+  Combobox,
+  ComboboxOption,
+  Field,
+  Stack,
+  Text,
+  Toggletip,
+  IconButton,
+  useStyles2,
+} from '@grafana/ui';
 
 import { DataSource } from '../datasource';
 import { StudioOptions, StudioQuery } from '../types';
@@ -73,7 +84,11 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
             {cap.type === 'resource' && <Badge text="Lookup" color="purple" icon="list-ul" />}
             <Toggletip
               title="Query definition"
-              content={<pre className={styles.raw}>{JSON.stringify({ operation: query.operation, parameters: params }, null, 2)}</pre>}
+              content={
+                <pre className={styles.raw}>
+                  {JSON.stringify({ operation: query.operation, parameters: params }, null, 2)}
+                </pre>
+              }
             >
               <IconButton name="brackets-curly" tooltip="Show query definition" />
             </Toggletip>
@@ -90,7 +105,8 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
       {cap?.deprecated && (
         <Alert severity="warning" title="Deprecated operation">
           {cap.deprecated.message || 'This operation is deprecated.'}
-          {cap.deprecated.replacement && ` Use “${datasource.capability(cap.deprecated.replacement)?.name ?? cap.deprecated.replacement}” instead.`}
+          {cap.deprecated.replacement &&
+            ` Use “${datasource.capability(cap.deprecated.replacement)?.name ?? cap.deprecated.replacement}” instead.`}
         </Alert>
       )}
       {dropped.length > 0 && (
@@ -124,5 +140,5 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
 const getStyles = (theme: GrafanaTheme2) => ({
   container: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   operation: css({ minWidth: 320, marginBottom: 0 }),
-  raw: css({ margin: 0, fontSize: theme.typography.bodySmall.fontSize }),
+  raw: css({ margin: 0, fontSize: theme.typography.sm.fontSize }),
 });

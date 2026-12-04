@@ -48,7 +48,8 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
       .catch((e: Error) => setRegistryError(e.message));
   }, []);
 
-  const setJsonData = (patch: Partial<StudioOptions>) => onOptionsChange({ ...options, jsonData: { ...jsonData, ...patch } });
+  const setJsonData = (patch: Partial<StudioOptions>) =>
+    onOptionsChange({ ...options, jsonData: { ...jsonData, ...patch } });
 
   /** Pins a validated snapshot, keeping the previous one for rollback. */
   const pin = (definition: Connector, checksum?: string, keepPrevious = true) => {
@@ -59,7 +60,10 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
         ...jsonData,
         connector: definition,
         connectorChecksum: checksum,
-        previousConnector: keepPrevious && connector && connector.metadata.version !== definition.metadata.version ? connector : jsonData.previousConnector,
+        previousConnector:
+          keepPrevious && connector && connector.metadata.version !== definition.metadata.version
+            ? connector
+            : jsonData.previousConnector,
         config,
       },
     });
@@ -71,7 +75,8 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
   };
 
   const current = registry?.find((r) => r.id === connector?.metadata.id);
-  const upgrade = current?.latestVersion && connector?.metadata.version !== current.latestVersion ? current.latestVersion : undefined;
+  const upgrade =
+    current?.latestVersion && connector?.metadata.version !== current.latestVersion ? current.latestVersion : undefined;
   const configErrors = useMemo(
     () => (connector ? validateObject(connector.connection.configuration, jsonData.config ?? {}) : {}),
     [connector, jsonData.config]
@@ -90,7 +95,9 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
               {[
                 `${connector.capabilities.filter((c) => !c.disabled).length} capabilities`,
                 `Auth: ${connector.connection.authentication.type}`,
-                jsonData.connectorChecksum ? `Checksum ${jsonData.connectorChecksum.slice(0, 19)}…` : 'Imported snapshot',
+                jsonData.connectorChecksum
+                  ? `Checksum ${jsonData.connectorChecksum.slice(0, 19)}…`
+                  : 'Imported snapshot',
               ]}
             </Card.Meta>
             <Card.Actions>
@@ -174,7 +181,10 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
                       })
                     }
                     onChange={(e) =>
-                      onOptionsChange({ ...options, secureJsonData: { ...options.secureJsonData, [s.name]: e.currentTarget.value } })
+                      onOptionsChange({
+                        ...options,
+                        secureJsonData: { ...options.secureJsonData, [s.name]: e.currentTarget.value },
+                      })
                     }
                   />
                 </Field>
@@ -204,7 +214,9 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
                   min={1}
                   value={jsonData.maxRows ?? ''}
                   placeholder="10000"
-                  onChange={(e) => setJsonData({ maxRows: e.currentTarget.value ? Number(e.currentTarget.value) : undefined })}
+                  onChange={(e) =>
+                    setJsonData({ maxRows: e.currentTarget.value ? Number(e.currentTarget.value) : undefined })
+                  }
                 />
               </Field>
             </Stack>
@@ -263,7 +275,9 @@ function PublishedPicker({
     label: r.name,
     description: `${r.status} · latest v${r.latestVersion}`,
   }));
-  const versionOptions: Array<ComboboxOption<string>> = [...(entry?.versions ?? [])].reverse().map((v) => ({ value: v, label: `v${v}` }));
+  const versionOptions: Array<ComboboxOption<string>> = [...(entry?.versions ?? [])]
+    .reverse()
+    .map((v) => ({ value: v, label: `v${v}` }));
   return (
     <>
       <Field label="Published connector" noMargin>
@@ -318,7 +332,12 @@ function ImportModal({
     try {
       const res = await api.validateDocument({ content: text });
       if (!res.valid) {
-        setError(res.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.path ?? ''} ${d.message}`).join('\n'));
+        setError(
+          res.diagnostics
+            .filter((d) => d.severity === 'error')
+            .map((d) => `${d.path ?? ''} ${d.message}`)
+            .join('\n')
+        );
         return;
       }
       if (!res.definition.metadata.version) {

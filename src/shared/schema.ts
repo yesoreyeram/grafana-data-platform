@@ -33,7 +33,10 @@ export function withDefaults(schema: JSONSchema | undefined, values: Values = {}
 }
 
 /** Drops values that the schema does not declare and reports their names. */
-export function pruneUnknown(schema: JSONSchema | undefined, values: Values = {}): { values: Values; dropped: string[] } {
+export function pruneUnknown(
+  schema: JSONSchema | undefined,
+  values: Values = {}
+): { values: Values; dropped: string[] } {
   const known = schema?.properties ?? {};
   const out: Values = {};
   const dropped: string[] = [];
@@ -153,7 +156,12 @@ export function coerce(schema: JSONSchema | undefined, values: Values = {}): Val
     if (isEmpty(v)) {
       continue;
     }
-    if (prop && (prop.type === 'integer' || prop.type === 'number') && typeof v === 'string' && !isTemplateVariable(v)) {
+    if (
+      prop &&
+      (prop.type === 'integer' || prop.type === 'number') &&
+      typeof v === 'string' &&
+      !isTemplateVariable(v)
+    ) {
       const n = Number(v);
       out[name] = Number.isNaN(n) ? v : n;
     } else {

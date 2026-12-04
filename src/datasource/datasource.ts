@@ -56,7 +56,9 @@ export class DataSource extends DataSourceWithBackend<StudioQuery, StudioOptions
           parameters[name] = srv.replace(value, scopedVars);
         }
       } else if (Array.isArray(value)) {
-        parameters[name] = value.flatMap((v) => (typeof v === 'string' ? srv.replace(v, scopedVars, 'csv').split(',') : [v]));
+        parameters[name] = value.flatMap((v) =>
+          typeof v === 'string' ? srv.replace(v, scopedVars, 'csv').split(',') : [v]
+        );
       } else {
         parameters[name] = value;
       }

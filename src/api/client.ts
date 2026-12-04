@@ -31,26 +31,43 @@ export class ApiError extends Error {
 async function request<T>(method: string, path: string, data?: unknown, headers?: Record<string, string>): Promise<T> {
   try {
     const res = await lastValueFrom(
-      getBackendSrv().fetch<T>({ method, url: `${RESOURCES_URL}${path}`, data, headers, showErrorAlert: false, showSuccessAlert: false })
+      getBackendSrv().fetch<T>({
+        method,
+        url: `${RESOURCES_URL}${path}`,
+        data,
+        headers,
+        showErrorAlert: false,
+        showSuccessAlert: false,
+      })
     );
     return res.data;
   } catch (e) {
     const err = e as FetchError<{ message?: string; diagnostics?: Diagnostic[] }>;
-    throw new ApiError(err.data?.message || err.statusText || 'Request failed', err.status ?? 0, err.data?.diagnostics ?? []);
+    throw new ApiError(
+      err.data?.message || err.statusText || 'Request failed',
+      err.status ?? 0,
+      err.data?.diagnostics ?? []
+    );
   }
 }
 
 export const api = {
   settings: () => request<StudioSettings>('GET', '/settings'),
   examples: () => request<Example[]>('GET', '/examples'),
-  example: (id: string, kind: 'openapi' | 'connector') => request<{ name: string; content: string }>('GET', `/examples/${id}/${kind}`),
+  example: (id: string, kind: 'openapi' | 'connector') =>
+    request<{ name: string; content: string }>('GET', `/examples/${id}/${kind}`),
   activity: (limit = 20) => request<AuditEvent[]>('GET', `/activity?limit=${limit}`),
 
   discoverOpenAPI: (content: string) =>
-    request<DiscoveryResult>('POST', '/discovery/openapi', { provider: 'openapi', source: { type: 'document', content } }),
-  validateDocument: (doc: { content?: string; definition?: Connector }) => request<ValidationResult>('POST', '/validate', doc),
+    request<DiscoveryResult>('POST', '/discovery/openapi', {
+      provider: 'openapi',
+      source: { type: 'document', content },
+    }),
+  validateDocument: (doc: { content?: string; definition?: Connector }) =>
+    request<ValidationResult>('POST', '/validate', doc),
 
-  listConnectors: (publishedOnly = false) => request<ConnectorSummary[]>('GET', `/connectors${publishedOnly ? '?published=true' : ''}`),
+  listConnectors: (publishedOnly = false) =>
+    request<ConnectorSummary[]>('GET', `/connectors${publishedOnly ? '?published=true' : ''}`),
   getConnector: (id: string) => request<ConnectorDetail>('GET', `/connectors/${encodeURIComponent(id)}`),
   createConnector: (definition: Connector) => request<ConnectorDetail>('POST', '/connectors', { definition }),
   importConnector: (content: string) => request<ConnectorDetail>('POST', '/connectors/import', { content }),
@@ -58,12 +75,17 @@ export const api = {
     request<ConnectorDetail>('POST', `/connectors/${encodeURIComponent(id)}/duplicate`, { id: newId, name }),
   updateDraft: (id: string, definition: Connector, revision: number) =>
     request<ConnectorDetail>('PUT', `/connectors/${encodeURIComponent(id)}/draft`, { definition, revision }),
-  validateConnector: (id: string) => request<ValidationResult>('POST', `/connectors/${encodeURIComponent(id)}/validate`, {}),
+  validateConnector: (id: string) =>
+    request<ValidationResult>('POST', `/connectors/${encodeURIComponent(id)}/validate`, {}),
   deleteConnector: (id: string) => request<void>('DELETE', `/connectors/${encodeURIComponent(id)}`),
   lifecycle: (id: string, action: 'deprecate' | 'archive' | 'restore') =>
     request<ConnectorDetail>('POST', `/connectors/${encodeURIComponent(id)}/lifecycle`, { action }),
   publish: (id: string, version: string) =>
-    request<{ connector: ConnectorDetail; version: PublishedVersion }>('POST', `/connectors/${encodeURIComponent(id)}/publish`, { version }),
+    request<{ connector: ConnectorDetail; version: PublishedVersion }>(
+      'POST',
+      `/connectors/${encodeURIComponent(id)}/publish`,
+      { version }
+    ),
   versions: (id: string) => request<VersionInfo[]>('GET', `/connectors/${encodeURIComponent(id)}/versions`),
   version: (id: string, version: string) =>
     request<PublishedVersion>('GET', `/connectors/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}`),
@@ -97,12 +119,15 @@ export interface GrafanaDataSource {
 /** Grafana data source APIs, called with the signed-in user's own permissions. */
 export const grafana = {
   listStudioDataSources: async (): Promise<GrafanaDataSource[]> => {
-    const all = await lastValueFrom(getBackendSrv().fetch<GrafanaDataSource[]>({ url: '/api/datasources', showErrorAlert: false }));
+    const all = await lastValueFrom(
+      getBackendSrv().fetch<GrafanaDataSource[]>({ url: '/api/datasources', showErrorAlert: false })
+    );
     return all.data.filter((ds) => ds.type === DATASOURCE_PLUGIN_ID);
   },
   createDataSource: async (body: {
     name: string;
     jsonData: Record<string, unknown>;
+    secureJsonData?: Record<string, string>;
   }): Promise<{ datasource: GrafanaDataSource }> => {
     try {
       const res = await lastValueFrom(

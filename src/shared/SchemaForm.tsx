@@ -34,7 +34,19 @@ const toOption = (v: unknown): ComboboxOption<string> => ({ label: String(v), va
  * no connector-specific React components are needed.
  */
 export function SchemaForm(props: SchemaFormProps) {
-  const { schema, values, onChange, onCommit, presentation, errors, liveValidation, loadOptions, disabled, inline, idPrefix = 'sf' } = props;
+  const {
+    schema,
+    values,
+    onChange,
+    onCommit,
+    presentation,
+    errors,
+    liveValidation,
+    loadOptions,
+    disabled,
+    inline,
+    idPrefix = 'sf',
+  } = props;
   const styles = useStyles2(getStyles);
   const props_ = orderedProperties(schema);
   if (props_.length === 0) {
@@ -105,8 +117,20 @@ interface ControlProps {
   loadOptions?: OptionsLoader;
 }
 
-function Control({ id, label, schema, presentation, value, invalid, required, onChange, onBlur, loadOptions }: ControlProps) {
-  const placeholder = presentation.placeholder ?? (schema.default !== undefined ? `Default: ${String(schema.default)}` : undefined);
+function Control({
+  id,
+  label,
+  schema,
+  presentation,
+  value,
+  invalid,
+  required,
+  onChange,
+  onBlur,
+  loadOptions,
+}: ControlProps) {
+  const placeholder =
+    presentation.placeholder ?? (schema.default !== undefined ? `Default: ${String(schema.default)}` : undefined);
   const lookup = schema['x-options'];
 
   if (lookup && loadOptions && schema.type !== 'array') {
@@ -143,7 +167,11 @@ function Control({ id, label, schema, presentation, value, invalid, required, on
     return required ? (
       <Combobox<string> {...common} onChange={(o) => onChange(convertEnum(schema, o.value), true)} />
     ) : (
-      <Combobox<string> {...common} isClearable onChange={(o) => onChange(o ? convertEnum(schema, o.value) : undefined, true)} />
+      <Combobox<string>
+        {...common}
+        isClearable
+        onChange={(o) => onChange(o ? convertEnum(schema, o.value) : undefined, true)}
+      />
     );
   }
 
@@ -173,7 +201,11 @@ function Control({ id, label, schema, presentation, value, invalid, required, on
         />
       );
     case 'array': {
-      const items = Array.isArray(value) ? value.map(String) : value === undefined || value === null ? [] : [String(value)];
+      const items = Array.isArray(value)
+        ? value.map(String)
+        : value === undefined || value === null
+          ? []
+          : [String(value)];
       if (schema.items?.enum) {
         return (
           <MultiCombobox<string>
@@ -185,11 +217,24 @@ function Control({ id, label, schema, presentation, value, invalid, required, on
             width="auto"
             minWidth={20}
             placeholder={placeholder ?? 'Choose'}
-            onChange={(opts) => onChange(opts.map((o) => o.value), true)}
+            onChange={(opts) =>
+              onChange(
+                opts.map((o) => o.value),
+                true
+              )
+            }
           />
         );
       }
-      return <TagsInput id={id} tags={items} invalid={invalid} placeholder={placeholder ?? 'Add a value and press Enter'} onChange={(t) => onChange(t, true)} />;
+      return (
+        <TagsInput
+          id={id}
+          tags={items}
+          invalid={invalid}
+          placeholder={placeholder ?? 'Add a value and press Enter'}
+          onChange={(t) => onChange(t, true)}
+        />
+      );
     }
     default:
       return (
