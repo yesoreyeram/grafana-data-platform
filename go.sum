@@ -1,0 +1,6 @@
+github.com/grafana/grafana-plugin-sdk-go v0.303.1 h1:kYpR7UR/+XamtQa6ZrQHz5dy8Hf8wrslIbsBCor5Rqc=
+github.com/grafana/grafana-plugin-sdk-go v0.303.1/go.mod h1:vc4JtNC3DuqMkA5XH3hPEI5HdPkRMlmm9Agzglhuv4U=
+github.com/magefile/mage v1.17.2 h1:fyXVu1eadI8Ap1HCCNgEhJ5McIWiYhLR8uol64ZZc40=
+github.com/magefile/mage v1.17.2/go.mod h1:Yj51kqllmsgFpvvSzgrZPK9WtluG3kUhFaBUVLo4feA=
+go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
+go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
