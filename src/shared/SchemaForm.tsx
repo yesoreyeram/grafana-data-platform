@@ -158,6 +158,7 @@ function Control({
     const common = {
       id,
       'aria-label': label,
+      'aria-required': required,
       options,
       value: value === undefined || value === null ? null : String(value),
       invalid,
@@ -191,6 +192,8 @@ function Control({
         <Input
           id={id}
           aria-label={label}
+          aria-required={required}
+          required={required}
           type="text"
           inputMode="decimal"
           value={value === undefined || value === null ? '' : String(value)}
@@ -229,6 +232,7 @@ function Control({
       return (
         <TagsInput
           id={id}
+          aria-required={required}
           tags={items}
           invalid={invalid}
           placeholder={placeholder ?? 'Add a value and press Enter'}
@@ -241,6 +245,8 @@ function Control({
         <Input
           id={id}
           aria-label={label}
+          aria-required={required}
+          required={required}
           type={schema.format === 'password' ? 'password' : 'text'}
           value={value === undefined || value === null ? '' : String(value)}
           invalid={invalid}
