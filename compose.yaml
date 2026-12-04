@@ -1,0 +1,43 @@
+services:
+  grafana:
+    image: grafana/grafana:13.3.2
+    depends_on:
+      - mock
+    ports:
+      - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: yesoreyeram-datastudio-app,yesoreyeram-datastudio-datasource
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-studio-local}"
+    volumes:
+      - ./dist/plugin:/var/lib/grafana/plugins/yesoreyeram-datastudio-app:ro
+      - ./dev/provisioning:/etc/grafana/provisioning:ro
+      - ./dev/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./dev/dashboards:/etc/studio-dashboards:ro
+    networks:
+      - studio
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  mock:
+    image: busybox:1.37.0
+    entrypoint: ["/studio-mock"]
+    environment:
+      STUDIO_MOCK_ADDR: "0.0.0.0:8080"
+    read_only: true
+    volumes:
+      - ./dist/studio-mock:/studio-mock:ro
+    networks:
+      studio:
+        ipv4_address: 172.29.94.2
+
+networks:
+  studio:
+    ipam:
+      config:
+        - subnet: 172.29.94.0/28

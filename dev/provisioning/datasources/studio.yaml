@@ -1,0 +1,7 @@
+apiVersion: 1
+datasources:
+  - name: Studio Mock API
+    type: yesoreyeram-datastudio-datasource
+    uid: studio-mock
+    access: proxy
+    editable: false

@@ -1,0 +1,22 @@
+{
+  "type": "app",
+  "name": "Grafana Data Studio",
+  "id": "yesoreyeram-datastudio-app",
+  "info": {
+    "description": "Configure and explore approved API data in Grafana",
+    "author": { "name": "Data Studio contributors" },
+    "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
+    "version": "0.1.0",
+    "updated": "2026-12-04"
+  },
+  "dependencies": { "grafanaDependency": ">=13.3.2", "plugins": [] },
+  "includes": [
+    {
+      "type": "page",
+      "name": "Data Studio",
+      "path": "/a/yesoreyeram-datastudio-app",
+      "addToNav": true,
+      "defaultNav": true
+    }
+  ]
+}

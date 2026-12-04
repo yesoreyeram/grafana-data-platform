@@ -1,0 +1,32 @@
+[tools]
+go = "1.27.4"
+node = "26.14.0"
+"npm:pnpm" = "12.26.0"
+
+[tasks.install]
+description = "Install locked frontend dependencies"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.build]
+description = "Build the Grafana app, nested datasource and local mock"
+run = [
+  "pnpm build",
+  'CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o "dist/plugin/datasource/gpx_datastudio_linux_$(go env GOARCH)" ./backend',
+  'CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o dist/studio-mock ./cmd/mock',
+  "chmod -R a+rX dist/plugin && chmod a+rx dist/studio-mock",
+]
+
+[tasks.test]
+description = "Type-check and test the prototype and backend"
+run = ["pnpm typecheck", "pnpm test:ui", "go test -race ./..."]
+
+[tasks.up]
+description = "Start Grafana and the local mock API after building"
+run = "docker compose up -d --wait"
+
+[tasks.e2e]
+description = "Test prototype journeys and the native Grafana datasource"
+run = "pnpm test:e2e"
+
+[tasks.down]
+run = "docker compose down"

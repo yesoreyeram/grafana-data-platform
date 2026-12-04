@@ -1,0 +1,22 @@
+{
+  "uid": "studio-demo",
+  "title": "Data Studio demo",
+  "schemaVersion": 41,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests by service",
+      "type": "table",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "yesoreyeram-datastudio-datasource", "uid": "studio-mock" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-datastudio-datasource", "uid": "studio-mock" },
+          "textField": "service",
+          "numberField": "requests"
+        }
+      ]
+    }
+  ]
+}
