@@ -382,3 +382,47 @@ func TestExplain(t *testing.T) {
 		t.Fatalf("viewer: %d", status)
 	}
 }
+
+func TestRediscover(t *testing.T) {
+	h := newHarness(t)
+	if status, body := h.call("Editor", http.MethodPost, "/connectors/import", map[string]string{"content": exampleConnector(t)}); status != http.StatusCreated {
+		t.Fatalf("import: %d %s", status, body)
+	}
+	rediscover := func(file string) (int, []byte) {
+		doc, err := fs.ReadFile(examples.FS, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h.call("Editor", http.MethodPost, "/connectors/order-management/rediscover",
+			map[string]any{"source": map[string]string{"type": "document", "content": string(doc)}})
+	}
+	type response struct {
+		Comparison struct {
+			Breaking int      `json:"breaking"`
+			Added    []string `json:"added"`
+		} `json:"comparison"`
+		NewCapabilities []struct {
+			ID string `json:"id"`
+		} `json:"newCapabilities"`
+	}
+	// A different API: every existing operation disappears.
+	status, body := rediscover("deployments/openapi.json")
+	if status != http.StatusOK {
+		t.Fatalf("rediscover: %d %s", status, body)
+	}
+	r := decodeInto[response](t, body)
+	if r.Comparison.Breaking == 0 || len(r.NewCapabilities) == 0 || len(r.NewCapabilities) != len(r.Comparison.Added) {
+		t.Fatalf("%s", body)
+	}
+	// The connector's own document reports no removed operations.
+	status, body = rediscover("order-management/openapi.yaml")
+	if status != http.StatusOK || strings.Contains(string(body), "is no longer in the document") {
+		t.Fatalf("%d %s", status, body)
+	}
+	if status, body := h.call("Viewer", http.MethodGet, "/discovery/providers", nil); status != http.StatusOK || !strings.Contains(string(body), `"openapi"`) {
+		t.Fatalf("providers: %d %s", status, body)
+	}
+	if status, _ := h.call("Editor", http.MethodPost, "/discovery/graphql", map[string]any{}); status != http.StatusBadRequest {
+		t.Fatalf("unknown provider: %d", status)
+	}
+}

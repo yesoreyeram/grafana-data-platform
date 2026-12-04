@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/discovery"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/jsonschema"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/spec"
 )
@@ -27,46 +28,25 @@ const (
 	maxText          = 2000
 )
 
-// Operation summarizes a discovered operation.
-type Operation struct {
-	ID          string   `json:"id"`
-	Method      string   `json:"method"`
-	Path        string   `json:"path"`
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	Tags        []string `json:"tags,omitempty"`
-	Supported   bool     `json:"supported"`
-	Reasons     []string `json:"reasons,omitempty"`
-	Parameters  []Param  `json:"parameters,omitempty"`
-	Fields      int      `json:"fields"`
-	Provenance  string   `json:"provenance"`
-}
+// The result types are shared by every discovery provider.
+type (
+	Operation  = discovery.Operation
+	Param      = discovery.Param
+	AuthScheme = discovery.AuthScheme
+	Result     = discovery.Result
+)
 
-// Param summarizes a discovered parameter.
-type Param struct {
-	Name     string `json:"name"`
-	In       string `json:"in"`
-	Type     string `json:"type"`
-	Required bool   `json:"required"`
-	Enum     []any  `json:"enum,omitempty"`
-}
+// Provider exposes OpenAPI discovery through the provider registry.
+type Provider struct{}
 
-// AuthScheme summarizes a declared security scheme.
-type AuthScheme struct {
-	Name      string `json:"name"`
-	Type      string `json:"type"`
-	Supported bool   `json:"supported"`
-	Detail    string `json:"detail,omitempty"`
-}
+// Name implements discovery.Provider.
+func (Provider) Name() string { return "openapi" }
 
-// Result is the outcome of discovery.
-type Result struct {
-	Draft       *spec.Connector  `json:"connectorDraft"`
-	Operations  []Operation      `json:"operations"`
-	Servers     []string         `json:"servers,omitempty"`
-	AuthSchemes []AuthScheme     `json:"authSchemes,omitempty"`
-	Diagnostics spec.Diagnostics `json:"diagnostics"`
-}
+// Title implements discovery.Provider.
+func (Provider) Title() string { return "OpenAPI 3.x" }
+
+// Discover implements discovery.Provider.
+func (Provider) Discover(content []byte) (*Result, error) { return Discover(content) }
 
 type discoverer struct {
 	doc   map[string]any

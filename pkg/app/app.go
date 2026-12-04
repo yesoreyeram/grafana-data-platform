@@ -21,6 +21,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/resource/httpadapter"
 
 	"github.com/yesoreyeram/grafana-data-platform/examples"
+	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/discovery"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/execution"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/observability"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/openapi"
@@ -49,9 +50,10 @@ type Dependencies struct {
 // App is the app plugin instance.
 type App struct {
 	backend.CallResourceHandler
-	deps     Dependencies
-	executor *execution.Executor
-	fetcher  *specFetcher
+	deps      Dependencies
+	executor  *execution.Executor
+	fetcher   *specFetcher
+	providers *discovery.Registry
 }
 
 var _ instancemgmt.InstanceDisposer = (*App)(nil)
@@ -60,7 +62,7 @@ var _ instancemgmt.InstanceDisposer = (*App)(nil)
 func NewFactory(deps Dependencies) func(context.Context, backend.AppInstanceSettings) (instancemgmt.Instance, error) {
 	return func(_ context.Context, _ backend.AppInstanceSettings) (instancemgmt.Instance, error) {
 		a := &App{deps: deps, executor: execution.New(execution.Options{Network: deps.Network, Logger: deps.Logger, Metrics: deps.Metrics}),
-			fetcher: newSpecFetcher(deps.Network, deps.DiscoveryURLs, nil)}
+			fetcher: newSpecFetcher(deps.Network, deps.DiscoveryURLs, nil), providers: discovery.NewRegistry(openapi.Provider{})}
 		a.CallResourceHandler = httpadapter.New(a.routes())
 		return a, nil
 	}
@@ -148,7 +150,9 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("GET /examples", a.guard(roleViewer, a.listExamples))
 	mux.HandleFunc("GET /examples/{id}/{kind}", a.guard(roleViewer, a.getExample))
 	mux.HandleFunc("GET /activity", a.guard(roleViewer, a.activity))
-	mux.HandleFunc("POST /discovery/openapi", a.guard(roleEditor, a.discover))
+	mux.HandleFunc("GET /discovery/providers", a.guard(roleViewer, a.listProviders))
+	mux.HandleFunc("POST /discovery/{provider}", a.guard(roleEditor, a.discover))
+	mux.HandleFunc("POST /connectors/{id}/rediscover", a.guard(roleEditor, a.rediscover))
 	mux.HandleFunc("POST /validate", a.guard(roleEditor, a.validateDocument))
 	mux.HandleFunc("GET /connectors", a.guard(roleViewer, a.listConnectors))
 	mux.HandleFunc("POST /connectors", a.guard(roleEditor, a.createConnector))
@@ -302,13 +306,40 @@ type discoveryRequest struct {
 	} `json:"source"`
 }
 
+func (a *App) listProviders(w http.ResponseWriter, _ *http.Request, _ caller) error {
+	writeJSON(w, http.StatusOK, a.providers.List())
+	return nil
+}
+
 func (a *App) discover(w http.ResponseWriter, r *http.Request, c caller) error {
 	var req discoveryRequest
 	if err := decode(r, &req); err != nil {
 		return err
 	}
-	if req.Provider != "" && req.Provider != "openapi" {
-		return badRequest("unsupported discovery provider %q", req.Provider)
+	res, err := a.runDiscovery(r, c, req)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}
+
+// runDiscovery resolves the provider (path value, then body) and the source
+// document (pasted, or downloaded from an approved URL), then discovers.
+func (a *App) runDiscovery(r *http.Request, c caller, req discoveryRequest) (*discovery.Result, error) {
+	name := r.PathValue("provider")
+	if name == "" {
+		name = req.Provider
+	}
+	if name == "" {
+		name = "openapi"
+	}
+	if req.Provider != "" && req.Provider != name {
+		return nil, badRequest("the provider in the body does not match the URL")
+	}
+	provider, err := a.providers.Get(name)
+	if err != nil {
+		return nil, badRequest("%v", err)
 	}
 	content := []byte(req.Source.Content)
 	switch req.Source.Type {
@@ -316,25 +347,63 @@ func (a *App) discover(w http.ResponseWriter, r *http.Request, c caller) error {
 	case "url":
 		b, err := a.fetcher.fetch(r.Context(), req.Source.URL)
 		if err != nil {
-			a.deps.Logger.Warn("openapi document fetch failed", "org", c.orgID, "error", err)
-			return err
+			a.deps.Logger.Warn("discovery document fetch failed", "org", c.orgID, "error", err)
+			return nil, err
 		}
 		content = b
 		a.audit(c, "discovery.fetched", "", "")
 	default:
-		return badRequest("unsupported source type %q", req.Source.Type)
+		return nil, badRequest("unsupported source type %q", req.Source.Type)
 	}
 	start := time.Now()
-	res, err := openapi.Discover(content)
+	res, err := provider.Discover(content)
 	a.deps.Metrics.Discovery.Observe(time.Since(start).Seconds())
 	if err != nil {
-		return badRequest("%v", err)
+		return nil, badRequest("%v", err)
 	}
 	if req.Source.Type == "url" && res.Draft.Discovery != nil {
 		res.Draft.Discovery.Source = req.Source.URL
 	}
-	a.deps.Logger.Info("openapi discovery", "org", c.orgID, "operations", len(res.Operations), "capabilities", len(res.Draft.Capabilities), "durationMs", time.Since(start).Milliseconds())
-	writeJSON(w, http.StatusOK, res)
+	a.deps.Logger.Info("discovery", "provider", name, "org", c.orgID, "operations", len(res.Operations),
+		"capabilities", len(res.Draft.Capabilities), "durationMs", time.Since(start).Milliseconds())
+	return res, nil
+}
+
+// rediscover compares a connector's draft with a new version of its source
+// document and returns the changes plus the operations that are new.
+func (a *App) rediscover(w http.ResponseWriter, r *http.Request, c caller) error {
+	var req discoveryRequest
+	if err := decode(r, &req); err != nil {
+		return err
+	}
+	rec, err := a.deps.Registry.Get(c.orgID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if req.Provider == "" && rec.Draft.Discovery != nil {
+		req.Provider = rec.Draft.Discovery.Provider
+	}
+	res, err := a.runDiscovery(r, c, req)
+	if err != nil {
+		return err
+	}
+	spec.Normalize(res.Draft)
+	current := spec.Clone(rec.Draft)
+	spec.Normalize(current)
+	cmp := discovery.Compare(current, res.Draft)
+	added := []spec.Capability{}
+	for _, id := range cmp.Added {
+		if cp, ok := res.Draft.Capability(id); ok {
+			added = append(added, *cp)
+		}
+	}
+	a.audit(c, "connector.rediscovered", rec.ID, "")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"comparison":      cmp,
+		"newCapabilities": added,
+		"discovery":       res.Draft.Discovery,
+		"diagnostics":     res.Diagnostics,
+	})
 	return nil
 }
 
