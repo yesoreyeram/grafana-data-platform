@@ -33,7 +33,7 @@ export interface JSONSchema {
   'x-options'?: OptionsSource;
 }
 
-export type AuthType = 'none' | 'bearer' | 'apiKey' | 'basic';
+export type AuthType = 'none' | 'bearer' | 'apiKey' | 'basic' | 'oauth2ClientCredentials';
 
 export interface Authentication {
   type: AuthType;
@@ -42,6 +42,18 @@ export interface Authentication {
   prefix?: string;
   usernameRef?: string;
   passwordRef?: string;
+  /** OAuth 2.0 token endpoint: absolute URL or a path relative to baseURL. */
+  tokenURL?: string;
+  clientIdRef?: string;
+  clientSecretRef?: string;
+  scopes?: string[];
+  audience?: string;
+  clientAuthentication?: 'basic' | 'body';
+}
+
+export interface RateLimit {
+  requestsPerSecond: number;
+  burst?: number;
 }
 
 export interface Secret {
@@ -121,6 +133,7 @@ export interface Capability {
     maxRows?: number;
     maxResponseBytes?: number;
     maxRequests?: number;
+    retry?: { maxRetries: number };
   };
   examples?: Array<{ name: string; parameters?: Record<string, unknown> }>;
 }
@@ -144,6 +157,7 @@ export interface Connector {
     secrets?: Secret[];
     healthCheck?: HealthCheck;
     allowedHosts?: string[];
+    rateLimit?: RateLimit;
   };
   discovery?: { provider: string; source?: string; title?: string; version?: string };
   capabilities: Capability[];

@@ -53,7 +53,9 @@ export function clone<T>(v: T): T {
 /** Secrets referenced by the authentication block. */
 export function authSecretRefs(c: Connector): string[] {
   const a = c.connection.authentication;
-  return [a.credentialRef, a.usernameRef, a.passwordRef].filter((s): s is string => Boolean(s));
+  return [a.credentialRef, a.usernameRef, a.passwordRef, a.clientIdRef, a.clientSecretRef].filter((s): s is string =>
+    Boolean(s)
+  );
 }
 
 /** Replaces the capability at index `i`, returning a new connector. */

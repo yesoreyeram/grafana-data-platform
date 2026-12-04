@@ -38,4 +38,22 @@ describe('connector JSON Schema', () => {
     expect(messages).toContain('/capabilities/0/execution/method must be equal to constant');
     expect(messages).toContain(' must NOT have additional properties');
   });
+
+  it('accepts OAuth 2.0, rate limits and retries, and requires the OAuth fields', () => {
+    const c = blankConnector('demo', 'Demo');
+    c.connection.secrets = [{ name: 'clientId' }, { name: 'clientSecret' }];
+    c.connection.authentication = {
+      type: 'oauth2ClientCredentials',
+      tokenURL: '/oauth/token',
+      clientIdRef: 'clientId',
+      clientSecretRef: 'clientSecret',
+      scopes: ['items.read'],
+    };
+    c.connection.rateLimit = { requestsPerSecond: 0.5, burst: 2 };
+    c.capabilities[0].policy = { readOnly: true, retry: { maxRetries: 1 } };
+    expect(validate(c)).toBe(true);
+
+    c.connection.authentication = { type: 'oauth2ClientCredentials', clientIdRef: 'clientId' };
+    expect(validate(c)).toBe(false);
+  });
 });

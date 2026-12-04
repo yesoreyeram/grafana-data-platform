@@ -17,6 +17,7 @@ export interface StudioOptions extends DataSourceJsonData {
   config?: Record<string, unknown>;
   timeout?: string;
   maxRows?: number;
+  requestsPerSecond?: number;
 }
 
 /** Secret settings are keyed by the connector's declared secret names. */

@@ -219,6 +219,29 @@ export function ConfigEditor({ options, onOptionsChange }: Props) {
                   }
                 />
               </Field>
+              <Field
+                label="Requests per second"
+                description={
+                  jsonData.connector?.connection.rateLimit
+                    ? `The connector allows ${jsonData.connector.connection.rateLimit.requestsPerSecond}.`
+                    : 'The connector sets no rate limit.'
+                }
+              >
+                <Input
+                  id="limit-rps"
+                  width={16}
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={jsonData.requestsPerSecond ?? ''}
+                  placeholder="Unlimited"
+                  onChange={(e) =>
+                    setJsonData({
+                      requestsPerSecond: e.currentTarget.valueAsNumber > 0 ? e.currentTarget.valueAsNumber : undefined,
+                    })
+                  }
+                />
+              </Field>
             </Stack>
           </FieldSet>
         </>
@@ -246,6 +269,10 @@ function describeAuth(c: Connector): string {
       return `Requests send an API key in the ${a.header} header.`;
     case 'basic':
       return 'Requests use basic authentication.';
+    case 'oauth2ClientCredentials':
+      return a.tokenURL
+        ? `Requests use OAuth 2.0 access tokens obtained from ${a.tokenURL} with the client credentials below.`
+        : 'Requests use OAuth 2.0 access tokens obtained with the client credentials below.';
   }
   return '';
 }

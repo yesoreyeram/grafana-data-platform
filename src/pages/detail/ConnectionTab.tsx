@@ -23,6 +23,12 @@ const authOptions: Array<{ label: string; value: AuthType }> = [
   { label: 'Bearer token', value: 'bearer' },
   { label: 'API key header', value: 'apiKey' },
   { label: 'Basic', value: 'basic' },
+  { label: 'OAuth 2.0 client credentials', value: 'oauth2ClientCredentials' },
+];
+
+const clientAuthOptions: Array<{ label: string; value: 'basic' | 'body' }> = [
+  { label: 'HTTP Basic', value: 'basic' },
+  { label: 'Form body', value: 'body' },
 ];
 
 /** Secret names the authentication type needs, with defaults. */
@@ -44,6 +50,20 @@ function authDefaults(type: AuthType): { auth: Authentication; secrets: Secret[]
         secrets: [
           { name: 'username', title: 'Username', required: true },
           { name: 'password', title: 'Password', required: true },
+        ],
+      };
+    case 'oauth2ClientCredentials':
+      return {
+        auth: {
+          type,
+          tokenURL: '',
+          clientIdRef: 'clientId',
+          clientSecretRef: 'clientSecret',
+          clientAuthentication: 'basic',
+        },
+        secrets: [
+          { name: 'clientId', title: 'Client ID', required: true },
+          { name: 'clientSecret', title: 'Client secret', required: true },
         ],
       };
   }
@@ -157,6 +177,74 @@ export function ConnectionTab() {
             </Field>
           </Stack>
         )}
+        {auth.type === 'oauth2ClientCredentials' && (
+          <Stack direction="column" gap={0}>
+            <Field
+              label="Token URL"
+              required
+              description="The token endpoint: an absolute https URL, or a path relative to the base URL such as /oauth/token."
+            >
+              <Input
+                id="auth-token-url"
+                width={60}
+                value={auth.tokenURL ?? ''}
+                placeholder="https://login.example.com/oauth/token"
+                onChange={(e) => setAuth({ tokenURL: e.currentTarget.value })}
+              />
+            </Field>
+            <Stack direction="row" gap={2} wrap="wrap">
+              <Field label="Client ID secret">
+                <Combobox
+                  id="auth-client-id"
+                  options={secretOptions}
+                  value={auth.clientIdRef ?? null}
+                  width={30}
+                  onChange={(o) => setAuth({ clientIdRef: o.value })}
+                />
+              </Field>
+              <Field label="Client secret">
+                <Combobox
+                  id="auth-client-secret"
+                  options={secretOptions}
+                  value={auth.clientSecretRef ?? null}
+                  width={30}
+                  onChange={(o) => setAuth({ clientSecretRef: o.value })}
+                />
+              </Field>
+            </Stack>
+            <Field label="Scopes" description="Requested scopes. Press Enter after each one.">
+              <TagsInput
+                id="auth-scopes"
+                tags={auth.scopes ?? []}
+                width={60}
+                disabled={!canEdit}
+                onChange={(scopes) => setAuth({ scopes: scopes.length ? scopes : undefined })}
+              />
+            </Field>
+            <Field
+              label="Audience"
+              description="Optional. Sent as the audience parameter, which some providers require."
+            >
+              <Input
+                id="auth-audience"
+                width={60}
+                value={auth.audience ?? ''}
+                onChange={(e) => setAuth({ audience: e.currentTarget.value || undefined })}
+              />
+            </Field>
+            <Field
+              label="Client authentication"
+              description="How the client ID and secret are sent to the token endpoint."
+            >
+              <RadioButtonGroup
+                disabled={!canEdit}
+                options={clientAuthOptions}
+                value={auth.clientAuthentication ?? 'basic'}
+                onChange={(clientAuthentication) => setAuth({ clientAuthentication })}
+              />
+            </Field>
+          </Stack>
+        )}
         <Text weight="medium">Secrets</Text>
         <Text color="secondary" element="p">
           Secrets are entered on each data source and stored encrypted by Grafana. Connector definitions only name them.
@@ -205,6 +293,47 @@ export function ConnectionTab() {
             </Button>
           </div>
         )}
+      </FieldSet>
+
+      <FieldSet label="Rate limit" disabled={!canEdit}>
+        <Text color="secondary" element="p">
+          Optional. Each data source waits rather than exceed this rate; a request that cannot be sent before its
+          deadline fails with a rate limit error. Data sources can set a lower rate.
+        </Text>
+        <Stack direction="row" gap={2}>
+          <Field label="Requests per second" description="Fractions are allowed, for example 0.5.">
+            <Input
+              id="rate-limit-rps"
+              type="number"
+              min={0}
+              step="any"
+              width={20}
+              value={conn.rateLimit?.requestsPerSecond ?? ''}
+              placeholder="Unlimited"
+              onChange={(e) => {
+                const v = e.currentTarget.valueAsNumber;
+                setConn({
+                  rateLimit:
+                    Number.isFinite(v) && v > 0 ? { burst: 1, ...conn.rateLimit, requestsPerSecond: v } : undefined,
+                });
+              }}
+            />
+          </Field>
+          <Field label="Burst" description="Requests that may be sent at once.">
+            <Input
+              id="rate-limit-burst"
+              type="number"
+              min={1}
+              width={12}
+              disabled={!conn.rateLimit}
+              value={conn.rateLimit?.burst ?? 1}
+              onChange={(e) =>
+                conn.rateLimit &&
+                setConn({ rateLimit: { ...conn.rateLimit, burst: Math.max(1, e.currentTarget.valueAsNumber || 1) } })
+              }
+            />
+          </Field>
+        </Stack>
       </FieldSet>
 
       <FieldSet label="Health check" disabled={!canEdit}>

@@ -420,6 +420,22 @@ function CapabilityEditor({
               }
             />
           </Field>
+          <Field label="Retries" description="Of connection errors and HTTP 429, 502–504. 0–3.">
+            <Input
+              id="pol-retries"
+              type="number"
+              min={0}
+              max={3}
+              width={12}
+              placeholder="2"
+              value={cap.policy?.retry?.maxRetries ?? ''}
+              onChange={(e) =>
+                setPolicy({
+                  retry: e.currentTarget.value ? { maxRetries: Number(e.currentTarget.value) } : undefined,
+                })
+              }
+            />
+          </Field>
         </Stack>
       </FieldSet>
 

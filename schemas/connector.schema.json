@@ -5,13 +5,7 @@
   "description": "Declarative, read-only connector definition (studio.grafana.io/v1alpha1). The Go runtime in pkg/runtime/spec is authoritative; this schema gives editor support and checks structure only.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "apiVersion",
-    "kind",
-    "metadata",
-    "connection",
-    "capabilities"
-  ],
+  "required": ["apiVersion", "kind", "metadata", "connection", "capabilities"],
   "properties": {
     "apiVersion": {
       "const": "studio.grafana.io/v1alpha1"
@@ -22,10 +16,7 @@
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name"
-      ],
+      "required": ["id", "name"],
       "properties": {
         "id": {
           "type": "string",
@@ -63,10 +54,7 @@
     "connection": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "protocol",
-        "authentication"
-      ],
+      "required": ["protocol", "authentication"],
       "properties": {
         "protocol": {
           "const": "http"
@@ -83,9 +71,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name"
-            ],
+            "required": ["name"],
             "properties": {
               "name": {
                 "type": "string",
@@ -118,14 +104,10 @@
           },
           "oneOf": [
             {
-              "required": [
-                "capability"
-              ]
+              "required": ["capability"]
             },
             {
-              "required": [
-                "path"
-              ]
+              "required": ["path"]
             }
           ]
         },
@@ -135,15 +117,32 @@
             "type": "string"
           },
           "maxItems": 20
+        },
+        "rateLimit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requestsPerSecond"],
+          "description": "Client-side rate limit per configured connection.",
+          "properties": {
+            "requestsPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000
+            },
+            "burst": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 1
+            }
+          }
         }
       }
     },
     "discovery": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "provider"
-      ],
+      "required": ["provider"],
       "properties": {
         "provider": {
           "type": "string"
@@ -171,17 +170,10 @@
     "authentication": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "properties": {
         "type": {
-          "enum": [
-            "none",
-            "bearer",
-            "apiKey",
-            "basic"
-          ]
+          "enum": ["none", "bearer", "apiKey", "basic", "oauth2ClientCredentials"]
         },
         "credentialRef": {
           "type": "string"
@@ -197,6 +189,31 @@
         },
         "passwordRef": {
           "type": "string"
+        },
+        "tokenURL": {
+          "type": "string",
+          "description": "OAuth 2.0 token endpoint: an absolute https URL, or a path relative to the base URL (starting with /)."
+        },
+        "clientIdRef": {
+          "type": "string"
+        },
+        "clientSecretRef": {
+          "type": "string"
+        },
+        "scopes": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s\"\\\\]+$"
+          }
+        },
+        "audience": {
+          "type": "string"
+        },
+        "clientAuthentication": {
+          "enum": ["basic", "body"],
+          "default": "basic"
         }
       },
       "allOf": [
@@ -209,9 +226,7 @@
             }
           },
           "then": {
-            "required": [
-              "credentialRef"
-            ]
+            "required": ["credentialRef"]
           }
         },
         {
@@ -223,10 +238,7 @@
             }
           },
           "then": {
-            "required": [
-              "credentialRef",
-              "header"
-            ]
+            "required": ["credentialRef", "header"]
           }
         },
         {
@@ -238,10 +250,19 @@
             }
           },
           "then": {
-            "required": [
-              "usernameRef",
-              "passwordRef"
-            ]
+            "required": ["usernameRef", "passwordRef"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "oauth2ClientCredentials"
+              }
+            }
+          },
+          "then": {
+            "required": ["tokenURL", "clientIdRef", "clientSecretRef"]
           }
         }
       ]
@@ -252,14 +273,7 @@
       "description": "Restricted JSON Schema subset used for settings and parameters.",
       "properties": {
         "type": {
-          "enum": [
-            "object",
-            "string",
-            "integer",
-            "number",
-            "boolean",
-            "array"
-          ]
+          "enum": ["object", "string", "integer", "number", "boolean", "array"]
         },
         "title": {
           "type": "string"
@@ -268,26 +282,12 @@
           "type": "string"
         },
         "format": {
-          "enum": [
-            "uri",
-            "date",
-            "date-time",
-            "email",
-            "password",
-            "int32",
-            "int64",
-            "float",
-            "double"
-          ]
+          "enum": ["uri", "date", "date-time", "email", "password", "int32", "int64", "float", "double"]
         },
         "enum": {
           "type": "array",
           "items": {
-            "type": [
-              "string",
-              "number",
-              "boolean"
-            ]
+            "type": ["string", "number", "boolean"]
           }
         },
         "default": {},
@@ -340,10 +340,7 @@
         "x-options": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "capability",
-            "valueField"
-          ],
+          "required": ["capability", "valueField"],
           "properties": {
             "capability": {
               "type": "string",
@@ -369,36 +366,22 @@
           "pattern": "^(input|connection)\\.[A-Za-z_][A-Za-z0-9_.-]*$|^context\\.timeRange\\.(from|to|fromMs|toMs|fromUnix|toUnix)$"
         },
         "value": {
-          "type": [
-            "string",
-            "number",
-            "boolean"
-          ]
+          "type": ["string", "number", "boolean"]
         }
       },
       "oneOf": [
         {
-          "required": [
-            "from"
-          ]
+          "required": ["from"]
         },
         {
-          "required": [
-            "value"
-          ]
+          "required": ["value"]
         }
       ]
     },
     "capability": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "name",
-        "type",
-        "execution",
-        "output"
-      ],
+      "required": ["id", "name", "type", "execution", "output"],
       "properties": {
         "id": {
           "type": "string",
@@ -412,10 +395,7 @@
           "type": "string"
         },
         "type": {
-          "enum": [
-            "query",
-            "resource"
-          ]
+          "enum": ["query", "resource"]
         },
         "disabled": {
           "type": "boolean"
@@ -442,13 +422,7 @@
         "provenance": {
           "type": "array",
           "items": {
-            "enum": [
-              "declared",
-              "inferred",
-              "adapter-defined",
-              "manual",
-              "verified"
-            ]
+            "enum": ["declared", "inferred", "adapter-defined", "manual", "verified"]
           }
         },
         "inputSchema": {
@@ -487,11 +461,7 @@
         "execution": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "protocol",
-            "method",
-            "path"
-          ],
+          "required": ["protocol", "method", "path"],
           "properties": {
             "protocol": {
               "const": "http"
@@ -525,17 +495,10 @@
             "pagination": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "type"
-              ],
+              "required": ["type"],
               "properties": {
                 "type": {
-                  "enum": [
-                    "none",
-                    "page",
-                    "offset",
-                    "cursor"
-                  ]
+                  "enum": ["none", "page", "offset", "cursor"]
                 },
                 "param": {
                   "type": "string"
@@ -566,24 +529,15 @@
         "output": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "format",
-            "extraction",
-            "fields"
-          ],
+          "required": ["format", "extraction", "fields"],
           "properties": {
             "format": {
-              "enum": [
-                "table",
-                "timeseries"
-              ]
+              "enum": ["table", "timeseries"]
             },
             "extraction": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "expression"
-              ],
+              "required": ["expression"],
               "properties": {
                 "type": {
                   "const": "jsonpath"
@@ -600,11 +554,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "name",
-                  "source",
-                  "type"
-                ],
+                "required": ["name", "source", "type"],
                 "properties": {
                   "name": {
                     "type": "string",
@@ -615,13 +565,7 @@
                     "pattern": "^\\$"
                   },
                   "type": {
-                    "enum": [
-                      "string",
-                      "boolean",
-                      "int64",
-                      "float64",
-                      "time"
-                    ]
+                    "enum": ["string", "boolean", "int64", "float64", "time"]
                   },
                   "format": {
                     "type": "string",
@@ -641,9 +585,7 @@
         "policy": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "readOnly"
-          ],
+          "required": ["readOnly"],
           "properties": {
             "readOnly": {
               "const": true
@@ -665,6 +607,19 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            },
+            "retry": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["maxRetries"],
+              "description": "Retries of connection errors and HTTP 429, 502, 503 and 504 (default 2).",
+              "properties": {
+                "maxRetries": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                }
+              }
             }
           }
         },
@@ -673,9 +628,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "name"
-            ],
+            "required": ["name"],
             "properties": {
               "name": {
                 "type": "string"
