@@ -86,10 +86,44 @@ test.describe.serial('connector lifecycle', () => {
     await expect(page.getByText('CUST-001')).toBeVisible();
   });
 
+  test('save test parameters as an example and run it again', async ({ page }) => {
+    await page.goto(`${APP}/connectors/${connectorId}?tab=preview`);
+    await fillSecrets(page, 'test-secret-', 'orders-demo-token');
+    await page.getByRole('button', { name: 'Run test' }).click();
+    await expect(page.getByText('Success')).toBeVisible();
+    await page.getByLabel('Example name').fill('Default listing');
+    await page.getByRole('button', { name: 'Save as example' }).click();
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Unsaved changes')).toBeHidden();
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Default listing' })).toBeVisible();
+  });
+
+  test('check data source health from the connections page', async ({ page }) => {
+    await page.goto(`${APP}/connections`);
+    await page.getByRole('button', { name: 'Check health' }).click();
+    const card = page.getByRole('group', { name: connectorName, exact: true });
+    await expect(card.getByText('Healthy')).toBeVisible();
+  });
+
   test('the activity log records the lifecycle', async ({ page }) => {
     await page.goto(`${APP}/activity`);
     const table = page.getByRole('table', { name: 'Activity' });
     await expect(table.getByRole('row', { name: new RegExp(`Published ${connectorId}`) })).toBeVisible();
     await expect(table.getByRole('row', { name: new RegExp(`Created ${connectorId}`) })).toBeVisible();
   });
+});
+
+test('import an OpenAPI document from an approved URL', async ({ page }) => {
+  await page.goto(`${APP}/connectors/new`);
+  await page.getByLabel('Import from URL').fill('http://mockapi:8082/openapi.json');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText('2. Review what was discovered')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Include List deployments' })).toBeVisible();
+
+  await page.goto(`${APP}/connectors/new`);
+  await page.getByLabel('Import from URL').fill('http://mockapi:8082/private.json');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText(/not in the operator's list of approved discovery URLs/)).toBeVisible();
 });

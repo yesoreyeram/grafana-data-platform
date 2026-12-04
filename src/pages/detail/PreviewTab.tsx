@@ -9,6 +9,7 @@ import {
   Combobox,
   Field,
   FieldSet,
+  Input,
   RadioButtonGroup,
   SecretInput,
   Stack,
@@ -51,13 +52,14 @@ function initialInputs(c: Connector): TestInputs {
 
 export function PreviewTab() {
   const styles = useStyles2(getStyles);
-  const { draft, detail } = useEditor();
+  const { draft, detail, setDraft, canEdit } = useEditor();
   const [inputs, setInputsState] = useState<TestInputs>(() => initialInputs(draft));
   const [range, setRange] = useState<TimeRange>(getDefaultTimeRange());
   const [result, setResult] = useState<PreviewResult>();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string>();
   const [view, setView] = useState<'table' | 'chart' | 'schema' | 'stats'>('table');
+  const [exampleName, setExampleName] = useState('');
 
   const setInputs = (patch: Partial<TestInputs>) => {
     const next = { ...inputs, ...patch };
@@ -103,6 +105,20 @@ export function PreviewTab() {
     } finally {
       setRunning(false);
     }
+  };
+
+  const saveExample = (capId: string, parameters: Record<string, unknown>) => {
+    const name = exampleName.trim();
+    if (!name) {
+      return;
+    }
+    setExampleName('');
+    setDraft({
+      ...draft,
+      capabilities: draft.capabilities.map((c) =>
+        c.id === capId ? { ...c, examples: [...(c.examples ?? []), { name, parameters }] } : c
+      ),
+    });
   };
 
   // Lookups for x-options run through preview too, with the same test inputs.
@@ -163,6 +179,26 @@ export function PreviewTab() {
               }}
             />
           </Field>
+          {cap && (cap.examples?.length ?? 0) > 0 && (
+            <Field label="Examples" description="Fill in the parameters from a documented example.">
+              <Stack direction="row" gap={1} wrap="wrap">
+                {cap.examples!.map((ex, i) => (
+                  <Button
+                    key={i}
+                    size="sm"
+                    variant="secondary"
+                    icon="book-open"
+                    onClick={() => {
+                      setInputs({ parameters: { ...inputs.parameters, [cap.id]: { ...(ex.parameters ?? {}) } } });
+                      setResult(undefined);
+                    }}
+                  >
+                    {ex.name}
+                  </Button>
+                ))}
+              </Stack>
+            </Field>
+          )}
           {cap && (
             <SchemaForm
               idPrefix="test-param"
@@ -177,9 +213,31 @@ export function PreviewTab() {
           <Field label="Time range" description="Available to bindings as context.timeRange.">
             <TimeRangeInput value={range} onChange={setRange} clearable={false} />
           </Field>
-          <Button icon={running ? 'spinner' : 'play'} disabled={!ready || running} onClick={run}>
-            Run test
-          </Button>
+          <Stack direction="row" gap={1}>
+            <Button icon={running ? 'spinner' : 'play'} disabled={!ready || running} onClick={run}>
+              Run test
+            </Button>
+            {cap && canEdit && result?.ok && (
+              <>
+                <Input
+                  aria-label="Example name"
+                  width={24}
+                  placeholder="Example name"
+                  value={exampleName}
+                  onChange={(e) => setExampleName(e.currentTarget.value)}
+                />
+                <Button
+                  variant="secondary"
+                  icon="bookmark"
+                  disabled={!exampleName.trim()}
+                  tooltip="Adds these parameters to the capability's examples. Save the draft to keep them."
+                  onClick={() => saveExample(cap.id, params)}
+                >
+                  Save as example
+                </Button>
+              </>
+            )}
+          </Stack>
           {missingSecrets.length > 0 && (
             <Text color="secondary" element="p">
               Enter {missingSecrets.map((s) => s.title || s.name).join(', ')} to run.

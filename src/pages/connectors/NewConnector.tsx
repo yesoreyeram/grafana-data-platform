@@ -121,6 +121,7 @@ function FromOpenAPI() {
       {allowedURLs.length > 0 && (
         <Field
           label="Import from URL"
+          htmlFor="openapi-url"
           description={`Approved by your administrator: ${allowedURLs.join(', ')}. The document is downloaded by Grafana without credentials.`}
           noMargin
         >
@@ -129,7 +130,7 @@ function FromOpenAPI() {
               id="openapi-url"
               width={70}
               value={docURL}
-              placeholder={`${allowedURLs[0]}openapi.json`}
+              placeholder={allowedURLs[0].endsWith('/') ? `${allowedURLs[0]}openapi.json` : allowedURLs[0]}
               onChange={(e) => setDocURL(e.currentTarget.value)}
             />
             <Button

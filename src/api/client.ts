@@ -146,4 +146,25 @@ export const grafana = {
       throw new ApiError(err.data?.message || 'Could not create the data source', err.status ?? 0);
     }
   },
+  /** Runs the data source's health check (the same call as "Save & test"). */
+  checkHealth: async (uid: string): Promise<HealthResult> => {
+    try {
+      const res = await lastValueFrom(
+        getBackendSrv().fetch<HealthResult>({
+          url: `/api/datasources/uid/${encodeURIComponent(uid)}/health`,
+          showErrorAlert: false,
+          showSuccessAlert: false,
+        })
+      );
+      return res.data;
+    } catch (e) {
+      const err = e as FetchError<{ message?: string; status?: string }>;
+      return { status: 'ERROR', message: err.data?.message || 'The health check failed' };
+    }
+  },
 };
+
+export interface HealthResult {
+  status: 'OK' | 'ERROR' | 'UNKNOWN' | string;
+  message?: string;
+}
