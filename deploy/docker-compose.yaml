@@ -1,0 +1,34 @@
+# Local development and demo environment:
+#   make build && docker compose -f deploy/docker-compose.yaml up -d
+services:
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION:-13.3.2}
+    ports:
+      - '3000:3000'
+    volumes:
+      - ../dist:/var/lib/grafana/plugins/yesoreyeram-datastudio-app
+      - ./provisioning:/etc/grafana/provisioning
+      - ./grafana.ini:/etc/grafana/grafana.ini:ro
+      - grafana-data:/var/lib/grafana
+    environment:
+      GF_INSTALL_PLUGINS: ''
+      # Demo credentials for the mock APIs, used by provisioned data sources.
+      ORDERS_API_TOKEN: orders-demo-token
+      DEPLOYMENTS_API_KEY: deploy-demo-key
+    depends_on:
+      - mockapi
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
+      interval: 5s
+      retries: 30
+
+  mockapi:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.mockapi
+    ports:
+      - '8081:8081'
+      - '8082:8082'
+
+volumes:
+  grafana-data:

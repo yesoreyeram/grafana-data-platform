@@ -1,0 +1,9 @@
+{
+  "extends": "./.config/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", ".config/types", "tests"]
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "datasource",
+  "name": "Data Studio",
+  "id": "yesoreyeram-datastudio-datasource",
+  "backend": true,
+  "executable": "gpx_datastudio_datasource",
+  "metrics": true,
+  "alerting": true,
+  "info": {
+    "keywords": ["datasource", "rest", "api", "openapi", "connector"],
+    "description": "Generic data source that runs Data Studio connectors. One plugin, any number of connectors.",
+    "author": {
+      "name": "Yesoreyeram"
+    },
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "links": [],
+    "screenshots": [],
+    "version": "%VERSION%",
+    "updated": "%TODAY%"
+  },
+  "dependencies": {
+    "grafanaDependency": ">=13.0.0",
+    "plugins": []
+  }
+}

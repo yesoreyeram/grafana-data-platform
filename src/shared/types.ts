@@ -1,0 +1,276 @@
+// TypeScript mirror of the connector specification (pkg/runtime/spec).
+// The Go runtime is authoritative; these types only drive editors.
+
+export const API_VERSION = 'studio.grafana.io/v1alpha1';
+
+export type SchemaType = 'object' | 'string' | 'integer' | 'number' | 'boolean' | 'array';
+
+export interface OptionsSource {
+  capability: string;
+  valueField: string;
+  labelField?: string;
+}
+
+export interface JSONSchema {
+  type?: SchemaType;
+  title?: string;
+  description?: string;
+  format?: string;
+  enum?: Array<string | number | boolean>;
+  default?: unknown;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  items?: JSONSchema;
+  minItems?: number;
+  maxItems?: number;
+  properties?: Record<string, JSONSchema>;
+  required?: string[];
+  readOnly?: boolean;
+  deprecated?: boolean;
+  'x-options'?: OptionsSource;
+}
+
+export type AuthType = 'none' | 'bearer' | 'apiKey' | 'basic';
+
+export interface Authentication {
+  type: AuthType;
+  credentialRef?: string;
+  header?: string;
+  prefix?: string;
+  usernameRef?: string;
+  passwordRef?: string;
+}
+
+export interface Secret {
+  name: string;
+  title?: string;
+  description?: string;
+  required?: boolean;
+}
+
+export interface HealthCheck {
+  capability?: string;
+  path?: string;
+}
+
+export interface Binding {
+  from?: string;
+  value?: string | number | boolean;
+}
+
+export interface Pagination {
+  type: 'none' | 'page' | 'offset' | 'cursor';
+  param?: string;
+  sizeParam?: string;
+  size?: number;
+  start?: number;
+  cursorPath?: string;
+  maxPages?: number;
+}
+
+export type FieldType = 'string' | 'boolean' | 'int64' | 'float64' | 'time';
+
+export interface OutputField {
+  name: string;
+  source: string;
+  type: FieldType;
+  format?: string;
+  nullable?: boolean;
+  unit?: string;
+}
+
+export interface FieldPresentation {
+  widget?: string;
+  label?: string;
+  helpText?: string;
+  placeholder?: string;
+  group?: string;
+}
+
+export interface Capability {
+  id: string;
+  name: string;
+  description?: string;
+  type: 'query' | 'resource';
+  disabled?: boolean;
+  deprecated?: { message?: string; replacement?: string };
+  tags?: string[];
+  provenance?: string[];
+  inputSchema?: JSONSchema;
+  presentation?: { fields?: Record<string, FieldPresentation> };
+  execution: {
+    protocol: string;
+    method: string;
+    path: string;
+    pathParameters?: Record<string, Binding>;
+    queryParameters?: Record<string, Binding>;
+    headers?: Record<string, Binding>;
+    pagination?: Pagination;
+  };
+  output: {
+    format: 'table' | 'timeseries';
+    extraction: { type?: string; expression: string };
+    fields: OutputField[];
+  };
+  policy?: {
+    readOnly: boolean;
+    timeout?: string;
+    maxRows?: number;
+    maxResponseBytes?: number;
+    maxRequests?: number;
+  };
+  examples?: Array<{ name: string; parameters?: Record<string, unknown> }>;
+}
+
+export interface Connector {
+  apiVersion: string;
+  kind: 'Connector';
+  metadata: {
+    id: string;
+    name: string;
+    version?: string;
+    description?: string;
+    owner?: string;
+    tags?: string[];
+    documentation?: string;
+  };
+  connection: {
+    protocol: string;
+    configuration?: JSONSchema;
+    authentication: Authentication;
+    secrets?: Secret[];
+    healthCheck?: HealthCheck;
+    allowedHosts?: string[];
+  };
+  discovery?: { provider: string; source?: string; title?: string; version?: string };
+  capabilities: Capability[];
+}
+
+export interface Diagnostic {
+  severity: 'error' | 'warning' | 'info';
+  path?: string;
+  message: string;
+}
+
+export type LifecycleStatus = 'draft' | 'validated' | 'published' | 'deprecated' | 'archived';
+
+export interface ConnectorSummary {
+  id: string;
+  name: string;
+  description?: string;
+  tags?: string[];
+  status: LifecycleStatus;
+  latestVersion?: string;
+  versions: string[];
+  capabilities: number;
+  auth: AuthType;
+  draftRevision: number;
+  valid: boolean;
+  diagnostics?: Diagnostic[];
+  updatedAt: string;
+  updatedBy?: string;
+  createdAt: string;
+}
+
+export interface VersionInfo {
+  version: string;
+  checksum: string;
+  publishedAt: string;
+  publishedBy?: string;
+  deprecated?: boolean;
+}
+
+export interface ConnectorDetail extends ConnectorSummary {
+  draft: Connector;
+  versionHistory: VersionInfo[];
+  suggestedVersion: string;
+}
+
+export interface PublishedVersion extends VersionInfo {
+  definition: Connector;
+}
+
+export interface DiscoveredOperation {
+  id: string;
+  method: string;
+  path: string;
+  name: string;
+  description?: string;
+  tags?: string[];
+  supported: boolean;
+  reasons?: string[];
+  parameters?: Array<{ name: string; in: string; type: string; required: boolean; enum?: unknown[] }>;
+  fields: number;
+  provenance: string;
+}
+
+export interface DiscoveryResult {
+  connectorDraft: Connector;
+  operations: DiscoveredOperation[];
+  servers?: string[];
+  authSchemes?: Array<{ name: string; type: string; supported: boolean; detail?: string }>;
+  diagnostics: Diagnostic[];
+}
+
+export interface ExecutionError {
+  category: string;
+  message: string;
+  status?: number;
+  details?: string[];
+}
+
+export interface PreviewColumn {
+  name: string;
+  type: FieldType;
+  unit?: string;
+  values: unknown[];
+}
+
+export interface PreviewResult {
+  ok: boolean;
+  error?: ExecutionError;
+  columns: PreviewColumn[];
+  notices?: string[];
+  diagnostics?: Diagnostic[];
+  format?: string;
+  stats: {
+    executionId: string;
+    requests: number;
+    responseBytes: number;
+    rows: number;
+    durationNs: number;
+    lastStatus?: number;
+    phases: Array<{ name: string; durationNs: number }>;
+  };
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  diagnostics: Diagnostic[];
+  checksum?: string;
+  definition: Connector;
+}
+
+export interface AuditEvent {
+  time: string;
+  action: string;
+  connector: string;
+  version?: string;
+  actor?: string;
+}
+
+export interface Example {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface StudioSettings {
+  role: string;
+  network: { allowHttp: boolean; allowPrivateNetworks: boolean; allowedPrivateHosts?: string[] };
+  limits: Record<string, string | number>;
+  apiVersion: string;
+}

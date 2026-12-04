@@ -1,0 +1,63 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "app",
+  "name": "Data Studio",
+  "id": "yesoreyeram-datastudio-app",
+  "backend": true,
+  "executable": "gpx_datastudio_app",
+  "autoEnabled": true,
+  "info": {
+    "keywords": ["app", "connector", "openapi", "rest", "api", "datasource"],
+    "description": "Discover, define, test and publish declarative data source connectors without writing plugin code.",
+    "author": {
+      "name": "Yesoreyeram"
+    },
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "links": [{ "name": "Source", "url": "https://github.com/yesoreyeram/grafana-data-platform" }],
+    "screenshots": [],
+    "version": "%VERSION%",
+    "updated": "%TODAY%"
+  },
+  "includes": [
+    {
+      "type": "page",
+      "name": "Connectors",
+      "path": "/a/%PLUGIN_ID%/connectors",
+      "role": "Viewer",
+      "addToNav": true,
+      "defaultNav": true
+    },
+    {
+      "type": "page",
+      "name": "Connections",
+      "path": "/a/%PLUGIN_ID%/connections",
+      "role": "Viewer",
+      "addToNav": true
+    },
+    {
+      "type": "page",
+      "name": "Explore",
+      "path": "/a/%PLUGIN_ID%/explore",
+      "role": "Viewer",
+      "addToNav": true
+    },
+    {
+      "type": "page",
+      "name": "Activity",
+      "path": "/a/%PLUGIN_ID%/activity",
+      "role": "Viewer",
+      "addToNav": true
+    },
+    {
+      "type": "datasource",
+      "name": "Data Studio"
+    }
+  ],
+  "dependencies": {
+    "grafanaDependency": ">=13.0.0",
+    "plugins": []
+  }
+}
