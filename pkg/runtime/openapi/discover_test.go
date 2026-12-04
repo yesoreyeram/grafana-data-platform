@@ -183,3 +183,26 @@ func FuzzDiscover(f *testing.F) {
 		_, _ = Discover(data)
 	})
 }
+
+func TestDiscoverHealthCheck(t *testing.T) {
+	doc := []byte(`openapi: 3.0.3
+info: {title: Health, version: "1"}
+servers: [{url: "https://api.example.com"}]
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses: {"200": {description: ok}}
+  /healthz:
+    get:
+      operationId: healthz
+      responses: {"200": {description: ok}}
+`)
+	res, err := Discover(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hc := res.Draft.Connection.HealthCheck; hc == nil || hc.Path != "/healthz" {
+		t.Fatalf("health check = %+v, want path /healthz", hc)
+	}
+}

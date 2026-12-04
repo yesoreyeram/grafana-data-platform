@@ -197,6 +197,10 @@ func (d *discoverer) run() (*Result, error) {
 	if len(c.Capabilities) == 0 && len(res.Operations) > 0 {
 		d.warn("paths", "no supported read-only operations were found")
 	}
+	if hp := healthPath(c); hp != "" {
+		c.Connection.HealthCheck = &spec.HealthCheck{Path: hp}
+		d.info("connection.healthCheck", "using GET %s as the health check", hp)
+	}
 	spec.Normalize(c)
 	res.Draft = c
 	res.Diagnostics = d.diags
@@ -781,6 +785,22 @@ func firstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if v != "" {
 			return v
+		}
+	}
+	return ""
+}
+
+// healthPaths are conventional health endpoints, in order of preference.
+var healthPaths = []string{"/health", "/healthz", "/status", "/ping"}
+
+// healthPath returns a conventional, parameterless health endpoint among the
+// discovered read-only operations, if there is one.
+func healthPath(c *spec.Connector) string {
+	for _, hp := range healthPaths {
+		for _, cp := range c.Capabilities {
+			if strings.EqualFold(cp.Execution.Path, hp) {
+				return cp.Execution.Path
+			}
 		}
 	}
 	return ""
