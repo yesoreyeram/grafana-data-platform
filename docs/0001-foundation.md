@@ -1,6 +1,6 @@
 # ADR 0001 · Package the foundation as a Grafana app with a nested datasource
 
-**Status** Accepted for PR 1 of issue #4
+**Status** Accepted for PR 1 of issue #4. See the [prototype architecture](prototype/README.md) for the separate browser-local product workflow.
 
 The app and datasource ship in one plugin directory while keeping separate manifests and entrypoints. Grafana loads each frontend module as AMD and supplies shared React and Grafana dependencies. The nested manifest names a Linux executable stored next to its JavaScript module. The app provides a link to a standard Grafana dashboard. The datasource frontend uses `DataSourceWithBackend`, and Grafana routes the request to the datasource Go process through the official plugin SDK. The Go process returns typed fields through the SDK DataFrame API. The plugins share no application state.
 
