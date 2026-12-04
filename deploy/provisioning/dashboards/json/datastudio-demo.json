@@ -1,0 +1,455 @@
+{
+  "uid": "datastudio-demo",
+  "title": "Data Studio demo",
+  "tags": [
+    "datastudio",
+    "demo"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "",
+  "description": "Panels backed by two declarative connectors: an order API (bearer token, envelopes, time series) and a deployment tracker (API key, pagination, lookups).",
+  "templating": {
+    "list": [
+      {
+        "name": "status",
+        "label": "Status",
+        "type": "custom",
+        "query": "completed,failed,pending",
+        "current": {
+          "text": "completed",
+          "value": "completed"
+        },
+        "options": []
+      },
+      {
+        "name": "region",
+        "label": "Region",
+        "type": "custom",
+        "query": "emea,amer,apac",
+        "current": {
+          "text": "emea",
+          "value": "emea"
+        },
+        "options": []
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "yesoreyeram-datastudio-datasource",
+          "uid": "studio-deployments"
+        },
+        "query": {
+          "refId": "A",
+          "operation": "listServices",
+          "parameters": {}
+        },
+        "refresh": 1,
+        "sort": 1,
+        "current": {}
+      },
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "custom",
+        "query": "production,staging,development",
+        "current": {
+          "text": "production",
+          "value": "production"
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Orders",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 1,
+      "title": "Orders per hour",
+      "type": "timeseries",
+      "datasource": {
+        "type": "yesoreyeram-datastudio-datasource",
+        "uid": "studio-orders"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-datastudio-datasource",
+            "uid": "studio-orders"
+          },
+          "operation": "orderTimeseries",
+          "parameters": {}
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 16,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "completed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pending"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "title": "Revenue by region",
+      "type": "barchart",
+      "datasource": {
+        "type": "yesoreyeram-datastudio-datasource",
+        "uid": "studio-orders"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-datastudio-datasource",
+            "uid": "studio-orders"
+          },
+          "operation": "orderStatistics",
+          "parameters": {
+            "groupBy": "region"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "xField": "key",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "orders"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": false
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "Orders ($status, $region)",
+      "type": "table",
+      "datasource": {
+        "type": "yesoreyeram-datastudio-datasource",
+        "uid": "studio-orders"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-datastudio-datasource",
+            "uid": "studio-orders"
+          },
+          "operation": "listOrders",
+          "parameters": {
+            "status": "$status",
+            "region": "$region",
+            "limit": 50
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "created_at",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "amount"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "completed": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "failed": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "pending": {
+                        "color": "yellow",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Deployments",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 4,
+      "title": "Deployments of $service",
+      "type": "table",
+      "datasource": {
+        "type": "yesoreyeram-datastudio-datasource",
+        "uid": "studio-deployments"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-datastudio-datasource",
+            "uid": "studio-deployments"
+          },
+          "operation": "listDeployments",
+          "parameters": {
+            "service": "$service",
+            "environment": "$environment"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 14,
+        "h": 10
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "result"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "succeeded": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "failed": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "rolled_back": {
+                        "color": "orange",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "Critical and major incidents for $service",
+      "type": "table",
+      "datasource": {
+        "type": "yesoreyeram-datastudio-datasource",
+        "uid": "studio-deployments"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-datastudio-datasource",
+            "uid": "studio-deployments"
+          },
+          "operation": "listIncidents",
+          "parameters": {
+            "service": "$service",
+            "severity": [
+              "sev1",
+              "sev2"
+            ]
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 14,
+        "y": 19,
+        "w": 10,
+        "h": 10
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ DS_BIN   := $(DIST)/datasource/gpx_datastudio_datasource_$(GOOS)_$(GOARCH)$(EXT)
 
 MOCKAPI_BIN := build/mockapi
 
-.PHONY: build-mockapi all build build-frontend build-backend build-backend-all dev test test-go test-frontend fuzz lint lint-go lint-frontend typecheck e2e up down clean mockapi
+.PHONY: provisioning build-mockapi all build build-frontend build-backend build-backend-all dev test test-go test-frontend fuzz lint lint-go lint-frontend typecheck e2e up down clean mockapi
 
 all: build
 
@@ -60,6 +60,9 @@ lint-frontend:
 
 typecheck:
 	pnpm run typecheck
+
+provisioning: ## Regenerate the demo data source provisioning from the examples
+	go run ./cmd/genprovisioning > deploy/provisioning/datasources/datastudio.yaml
 
 build-mockapi: ## Build the static demo API binary used by docker compose
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(GOARCH) go build -trimpath -ldflags '$(LDFLAGS)' -o $(MOCKAPI_BIN) ./cmd/mockapi
