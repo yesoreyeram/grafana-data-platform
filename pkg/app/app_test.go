@@ -355,3 +355,30 @@ func TestURLAllowlist(t *testing.T) {
 		}
 	}
 }
+
+func TestExplain(t *testing.T) {
+	h := newHarness(t)
+	if status, body := h.call("Editor", http.MethodPost, "/connectors/import", map[string]string{"content": exampleConnector(t)}); status != http.StatusCreated {
+		t.Fatalf("import: %d %s", status, body)
+	}
+	status, body := h.call("Editor", http.MethodPost, "/connectors/order-management/explain", map[string]any{
+		"capabilityId": "listOrders",
+		"parameters":   map[string]any{"status": "failed"},
+		"config":       map[string]any{"baseURL": "https://orders.example.com"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("explain: %d %s", status, body)
+	}
+	var res struct {
+		Plan struct {
+			URL           string `json:"url"`
+			NetworkPolicy string `json:"networkPolicy"`
+		} `json:"plan"`
+	}
+	if err := json.Unmarshal(body, &res); err != nil || !strings.HasPrefix(res.Plan.URL, "https://orders.example.com/orders?") || res.Plan.NetworkPolicy != "allowed" {
+		t.Fatalf("%v %s", err, body)
+	}
+	if status, _ := h.call("Viewer", http.MethodPost, "/connectors/order-management/explain", map[string]any{}); status != http.StatusForbidden {
+		t.Fatalf("viewer: %d", status)
+	}
+}

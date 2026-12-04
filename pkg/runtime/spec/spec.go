@@ -282,6 +282,9 @@ type Policy struct {
 	// Retry configures retries of transient failures. Nil uses the default
 	// (two retries).
 	Retry *RetryPolicy `json:"retry,omitempty"`
+	// CacheTTL caches results per connection, parameters and (when bound)
+	// time range for this long (Go duration, at most 5m). Empty disables.
+	CacheTTL string `json:"cacheTTL,omitempty"`
 }
 
 // RetryPolicy bounds retries of transient failures: connection errors and

@@ -172,3 +172,15 @@ func TestOAuth2AndRateLimitAreValid(t *testing.T) {
 		t.Fatalf("defaults not applied: %+v %+v", c.Connection.Authentication, c.Connection.RateLimit)
 	}
 }
+
+func TestCacheTTLValidation(t *testing.T) {
+	c := load(t, "order-management/connector.yaml")
+	c.Capabilities[0].Policy.CacheTTL = "10m"
+	if err := spec.Validate(c).Err(); err == nil || !strings.Contains(err.Error(), "cacheTTL") {
+		t.Fatalf("expected a cacheTTL error, got %v", err)
+	}
+	c.Capabilities[0].Policy.CacheTTL = "30s"
+	if err := spec.Validate(c).Err(); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -28,6 +28,7 @@ const (
 	MaxRequestsPerSecond    = 1000
 	MaxBurst                = 100
 	MaxScopes               = 32
+	MaxCacheTTL             = 5 * time.Minute
 	MaxCapabilities         = 500
 	MaxFields               = 500
 )
@@ -104,6 +105,13 @@ func IsForbiddenHeader(name string) bool {
 	n := strings.ToLower(name)
 	return slices.Contains(forbiddenHeaders, n) || strings.HasPrefix(n, "proxy-") || strings.HasPrefix(n, "sec-")
 }
+
+// ProtocolHTTP is the HTTP protocol, the only one implemented today.
+const ProtocolHTTP = "http"
+
+// Protocols lists the protocols that definitions may use. Each one needs an
+// adapter in package execution (a test enforces this).
+var Protocols = []string{ProtocolHTTP}
 
 // TimeRangeExpressions are the supported context references.
 var TimeRangeExpressions = []string{"from", "to", "fromMs", "toMs", "fromUnix", "toUnix"}
@@ -289,8 +297,8 @@ func (v *validator) connector(c *Connector) {
 
 func (v *validator) connection(c *Connector) {
 	conn := &c.Connection
-	if conn.Protocol != "http" {
-		v.errorf("connection.protocol", "unsupported protocol %q; only http is supported", conn.Protocol)
+	if !slices.Contains(Protocols, conn.Protocol) {
+		v.errorf("connection.protocol", "unsupported protocol %q; supported: %s", conn.Protocol, strings.Join(Protocols, ", "))
 	}
 	v.schemaIssues(jsonschema.Check(conn.Configuration, "connection.configuration"))
 	if conn.Configuration != nil {
@@ -463,8 +471,8 @@ func (v *validator) capability(c *Connector, cp *Capability, path string) {
 
 	ex := cp.Execution
 	ep := path + ".execution"
-	if ex.Protocol != "http" {
-		v.errorf(ep+".protocol", "unsupported protocol %q", ex.Protocol)
+	if ex.Protocol != c.Connection.Protocol {
+		v.errorf(ep+".protocol", "must match the connection protocol %q", c.Connection.Protocol)
 	}
 	if ex.Method != http.MethodGet {
 		v.errorf(ep+".method", "only GET is supported; write operations are disabled")
@@ -578,6 +586,15 @@ func (v *validator) capability(c *Connector, cp *Capability, path string) {
 		}
 		if pol.Retry != nil && (pol.Retry.MaxRetries < 0 || pol.Retry.MaxRetries > MaxRetries) {
 			v.errorf(pp+".retry.maxRetries", "must be between 0 and %d", MaxRetries)
+		}
+		if pol.CacheTTL != "" {
+			d, err := time.ParseDuration(pol.CacheTTL)
+			switch {
+			case err != nil:
+				v.errorf(pp+".cacheTTL", "invalid duration %q", pol.CacheTTL)
+			case d < 0 || d > MaxCacheTTL:
+				v.errorf(pp+".cacheTTL", "must be between 0s and %s", MaxCacheTTL)
+			}
 		}
 	}
 	if d := cp.Deprecated; d != nil && d.Replacement != "" {

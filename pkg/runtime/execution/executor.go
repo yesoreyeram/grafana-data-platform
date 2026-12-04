@@ -51,6 +51,8 @@ type Connection struct {
 	// only ever placed in request headers by the authentication provider.
 	Secrets map[string]string
 	Limits  Limits
+	// DisableCache turns off result caching (previews test unsaved drafts).
+	DisableCache bool
 }
 
 // Invocation is a request to run one capability.
@@ -83,6 +85,7 @@ type Stats struct {
 	Duration      time.Duration `json:"durationNs"`
 	LastStatus    int           `json:"lastStatus,omitempty"`
 	Retries       int           `json:"retries,omitempty"`
+	Cached        bool          `json:"cached,omitempty"`
 	Throttled     time.Duration `json:"throttledNs,omitempty"`
 	Phases        []Phase       `json:"phases"`
 }
@@ -120,6 +123,7 @@ type Executor struct {
 
 	tokens    tokenCache
 	limiters  limiters
+	cache     resultCache
 	retryBase time.Duration
 }
 
@@ -270,6 +274,9 @@ type run struct {
 	auth   Authenticator
 	res    *Result
 	phase  time.Time
+	// explaining skips checks that need secrets (Executor.Explain).
+	explaining bool
+	policyErr  error
 }
 
 func (r *run) mark(name string) {
@@ -317,8 +324,26 @@ func (e *Executor) Execute(ctx context.Context, c *spec.Connector, conn Connecti
 	if err := r.prepare(ctx); err != nil {
 		return res, err
 	}
-	if err := r.execute(ctx); err != nil {
+	key, ttl := r.cacheKey()
+	if ttl > 0 {
+		if hit, age, ok := e.cache.get(key, e.now()); ok {
+			hit.Stats = res.Stats
+			hit.Stats.Cached = true
+			hit.Notices = append(hit.Notices, fmt.Sprintf("served from the cache (%s old)", age.Round(time.Second)))
+			*res = *hit
+			r.mark("cache")
+			return res, nil
+		}
+	}
+	adapter, ok := adapters[r.cp.Execution.Protocol]
+	if !ok {
+		return res, newError(CategoryConfiguration, "unsupported protocol %q", r.cp.Execution.Protocol)
+	}
+	if err := adapter.execute(r, ctx); err != nil {
 		return res, err
+	}
+	if ttl > 0 {
+		e.cache.put(key, res, e.now(), ttl)
 	}
 	return res, nil
 }
@@ -389,12 +414,16 @@ func (r *run) resolveConnection() error {
 		return newError(CategoryConfiguration, "baseURL must not contain a query string or fragment")
 	}
 	if err := r.e.network.CheckURL(base); err != nil {
-		r.e.metrics.PolicyDenied("network")
-		return err
+		if !r.explaining {
+			r.e.metrics.PolicyDenied("network")
+			return err
+		}
+		// Explain reports the denial in the plan instead of failing.
+		r.policyErr = err
 	}
 	r.base = base
 	for _, s := range r.c.Connection.Secrets {
-		if s.Required && r.conn.Secrets[s.Name] == "" {
+		if s.Required && r.conn.Secrets[s.Name] == "" && !r.explaining {
 			return newError(CategoryAuthentication, "the connection is missing the required secret %q", s.Name)
 		}
 	}
@@ -416,7 +445,9 @@ func (r *run) allowedHosts() map[string]bool {
 	return hosts
 }
 
-func (r *run) execute(ctx context.Context) error {
+// executeHTTP is the HTTP protocol adapter: it sends bounded, paginated GET
+// requests and maps the JSON responses into columns.
+func (r *run) executeHTTP(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, r.limits.timeout)
 	defer cancel()
 	ctx = context.WithValue(ctx, ctxKey{}, &requestScope{allowedHosts: r.allowedHosts()})

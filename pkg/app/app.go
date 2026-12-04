@@ -159,6 +159,7 @@ func (a *App) routes() *http.ServeMux {
 	mux.HandleFunc("POST /connectors/{id}/validate", a.guard(roleEditor, a.validateConnector))
 	mux.HandleFunc("POST /connectors/{id}/duplicate", a.guard(roleEditor, a.duplicateConnector))
 	mux.HandleFunc("POST /connectors/{id}/preview", a.guard(roleEditor, a.preview))
+	mux.HandleFunc("POST /connectors/{id}/explain", a.guard(roleEditor, a.explain))
 	mux.HandleFunc("POST /connectors/{id}/publish", a.guard(roleAdmin, a.publish))
 	mux.HandleFunc("POST /connectors/{id}/lifecycle", a.guard(roleAdmin, a.lifecycle))
 	mux.HandleFunc("GET /connectors/{id}/versions", a.guard(roleViewer, a.listVersions))
@@ -744,43 +745,84 @@ const previewRows = 500
 // preview executes a capability with transient credentials. It uses exactly
 // the same runtime, network policy and limits as data source queries; the
 // credentials are used for this request only and are never stored or logged.
-func (a *App) preview(w http.ResponseWriter, r *http.Request, c caller) error {
-	var req previewRequest
-	if err := decode(r, &req); err != nil {
-		return err
-	}
+// previewDefinition returns the definition a preview or explain request
+// targets: the unsaved working copy if sent, otherwise the stored draft.
+func (a *App) previewDefinition(r *http.Request, c caller, req previewRequest) (*spec.Connector, error) {
 	var def *spec.Connector
 	if req.Definition != nil {
 		b, _ := json.Marshal(req.Definition)
 		parsed, err := spec.Parse(b)
 		if err != nil {
-			return badRequest("%v", err)
+			return nil, badRequest("%v", err)
 		}
 		def = parsed
 	} else {
 		rec, err := a.deps.Registry.Get(c.orgID, r.PathValue("id"))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		def = rec.Draft
 	}
 	if def.Metadata.ID != r.PathValue("id") {
-		return badRequest("the definition does not belong to this connector")
+		return nil, badRequest("the definition does not belong to this connector")
 	}
 	spec.Normalize(def)
+	return def, nil
+}
+
+func (req previewRequest) invocation() execution.Invocation {
+	inv := execution.Invocation{CapabilityID: req.CapabilityID, Parameters: req.Parameters}
+	if req.TimeRange != nil {
+		inv.TimeRange = execution.TimeRange{From: req.TimeRange.From, To: req.TimeRange.To}
+	}
+	return inv
+}
+
+// explain returns the request plan for a capability without calling the API.
+func (a *App) explain(w http.ResponseWriter, r *http.Request, c caller) error {
+	var req previewRequest
+	if err := decode(r, &req); err != nil {
+		return err
+	}
+	def, err := a.previewDefinition(r, c, req)
+	if err != nil {
+		return err
+	}
+	if diags := spec.Validate(def); diags.HasErrors() {
+		return &statusError{status: http.StatusBadRequest, body: apiError{Message: "the connector definition is not valid", Diagnostics: diags}}
+	}
+	conn := execution.Connection{ID: fmt.Sprintf("preview:%d", c.orgID), Config: req.Config,
+		Limits: execution.Limits{MaxRows: previewRows}, DisableCache: true}
+	plan, err := a.executor.Explain(def, conn, req.invocation())
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"error": execution.AsError(err)})
+		return nil
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"plan": plan})
+	return nil
+}
+
+func (a *App) preview(w http.ResponseWriter, r *http.Request, c caller) error {
+	var req previewRequest
+	if err := decode(r, &req); err != nil {
+		return err
+	}
+	def, err := a.previewDefinition(r, c, req)
+	if err != nil {
+		return err
+	}
 	if diags := spec.Validate(def); diags.HasErrors() {
 		writeJSON(w, http.StatusOK, previewResponse{Error: &execution.Error{Category: execution.CategoryConfiguration, Message: "the connector definition is not valid"}, Diags: diags, Columns: []previewColumn{}})
 		return nil
 	}
-	inv := execution.Invocation{CapabilityID: req.CapabilityID, Parameters: req.Parameters}
-	if req.TimeRange != nil {
-		inv.TimeRange = execution.TimeRange{From: req.TimeRange.From, To: req.TimeRange.To}
-	} else {
+	inv := req.invocation()
+	if req.TimeRange == nil {
 		now := time.Now()
 		inv.TimeRange = execution.TimeRange{From: now.Add(-6 * time.Hour), To: now}
 	}
 	// Previews share one rate limit per organization and connector.
-	conn := execution.Connection{ID: fmt.Sprintf("preview:%d", c.orgID), Config: req.Config, Secrets: req.Secrets, Limits: execution.Limits{MaxRows: previewRows}}
+	conn := execution.Connection{ID: fmt.Sprintf("preview:%d", c.orgID), Config: req.Config, Secrets: req.Secrets,
+		Limits: execution.Limits{MaxRows: previewRows}, DisableCache: true}
 	res, err := a.executor.Execute(r.Context(), def, conn, inv)
 	a.audit(c, "preview.executed", def.Metadata.ID, "")
 	resp := previewResponse{OK: err == nil, Columns: []previewColumn{}, Stats: res.Stats, Notices: res.Notices, Format: res.Format}
