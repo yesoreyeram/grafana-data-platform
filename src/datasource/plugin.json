@@ -1,0 +1,15 @@
+{
+  "type": "datasource",
+  "name": "Data Studio HTTP",
+  "id": "yesoreyeram-datastudio-datasource",
+  "backend": true,
+  "executable": "gpx_datastudio",
+  "info": {
+    "description": "Read a table of scalar values from an approved HTTP endpoint",
+    "author": { "name": "Data Studio contributors" },
+    "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
+    "version": "0.1.0",
+    "updated": "2026-12-04"
+  },
+  "dependencies": { "grafanaDependency": ">=13.3.2", "plugins": [] }
+}
