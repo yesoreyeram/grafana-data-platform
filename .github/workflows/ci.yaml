@@ -1,0 +1,21 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: mise run install
+      - run: mise run test
+      - run: mise run build
+      - run: mise exec -- pnpm exec playwright install --with-deps chromium
+      - run: mise run up
+      - run: mise run e2e
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: mise run down
