@@ -17,15 +17,15 @@ run = [
 ]
 
 [tasks.test]
-description = "Type-check the frontend and run backend tests"
-run = ["pnpm typecheck", "go test -race ./..."]
+description = "Type-check and test the prototype and backend"
+run = ["pnpm typecheck", "pnpm test:ui", "go test -race ./..."]
 
 [tasks.up]
 description = "Start Grafana and the local mock API after building"
 run = "docker compose up -d --wait"
 
 [tasks.e2e]
-description = "Verify Grafana loads the app and renders queried data"
+description = "Test prototype journeys and the native Grafana datasource"
 run = "pnpm test:e2e"
 
 [tasks.down]
