@@ -1,0 +1,148 @@
+apiVersion: studio.grafana.io/v1alpha1
+kind: Connector
+metadata:
+  id: deployment-tracker
+  name: Deployment Tracker
+  version: 1.0.0
+  description: Engineering deployment and incident history
+  owner: platform-engineering
+  tags: [engineering, deployments]
+connection:
+  protocol: http
+  configuration:
+    type: object
+    required: [baseURL]
+    properties:
+      baseURL:
+        type: string
+        format: uri
+        title: Base URL
+        default: http://mockapi:8082/v1
+  authentication:
+    type: apiKey
+    credentialRef: apiKey
+    header: X-API-Key
+  secrets:
+    - name: apiKey
+      title: API key
+      required: true
+  healthCheck:
+    capability: listServices
+discovery:
+  provider: openapi
+  source: imported-specification
+capabilities:
+  - id: listServices
+    name: List services
+    type: resource
+    provenance: [declared]
+    inputSchema:
+      type: object
+      properties:
+        team:
+          type: string
+          title: Team
+    execution:
+      protocol: http
+      method: GET
+      path: /services
+      queryParameters:
+        team: { from: input.team }
+    output:
+      format: table
+      extraction: { type: jsonpath, expression: $ }
+      fields:
+        - { name: name, source: $.name, type: string }
+        - { name: team, source: $.team, type: string }
+        - { name: tier, source: $.tier, type: int64 }
+        - { name: language, source: $.language, type: string }
+    policy: { readOnly: true, timeout: 5s }
+  - id: listDeployments
+    name: List deployments
+    description: Deployments, newest first, across all pages
+    type: query
+    provenance: [declared]
+    inputSchema:
+      type: object
+      properties:
+        service:
+          type: string
+          title: Service
+          x-options: { capability: listServices, valueField: name, labelField: name }
+        environment:
+          type: string
+          title: Environment
+          enum: [production, staging, development]
+        result:
+          type: string
+          title: Result
+          enum: [succeeded, failed, rolled_back]
+    execution:
+      protocol: http
+      method: GET
+      path: /deployments
+      queryParameters:
+        service: { from: input.service }
+        environment: { from: input.environment }
+        result: { from: input.result }
+      pagination:
+        type: page
+        param: page
+        sizeParam: per_page
+        size: 100
+        maxPages: 5
+    output:
+      format: table
+      extraction: { type: jsonpath, expression: $ }
+      fields:
+        - { name: deployed_at, source: $.deployed_at, type: time, format: unix }
+        - { name: id, source: $.id, type: int64 }
+        - { name: service, source: $.service.name, type: string }
+        - { name: team, source: $.service.team, type: string }
+        - { name: environment, source: $.environment, type: string }
+        - { name: version, source: $.version, type: string }
+        - { name: result, source: $.result, type: string }
+        - { name: duration, source: $.duration_seconds, type: float64, unit: s }
+        - { name: automated, source: $.automated, type: boolean }
+    policy: { readOnly: true, timeout: 15s, maxRows: 500, maxRequests: 5 }
+  - id: listIncidents
+    name: List incidents
+    type: query
+    provenance: [declared]
+    inputSchema:
+      type: object
+      required: [service]
+      properties:
+        service:
+          type: string
+          title: Service
+          x-options: { capability: listServices, valueField: name }
+        severity:
+          type: array
+          title: Severity
+          items:
+            type: string
+            enum: [sev1, sev2, sev3]
+    execution:
+      protocol: http
+      method: GET
+      path: /services/{service}/incidents
+      pathParameters:
+        service: { from: input.service }
+      queryParameters:
+        severity: { from: input.severity }
+      pagination:
+        type: cursor
+        param: cursor
+        cursorPath: $.next_cursor
+        maxPages: 10
+    output:
+      format: table
+      extraction: { type: jsonpath, expression: $.data }
+      fields:
+        - { name: opened_at, source: $.opened_at, type: time }
+        - { name: id, source: $.id, type: string }
+        - { name: title, source: $.title, type: string }
+        - { name: severity, source: $.severity, type: string }
+        - { name: resolved, source: $.resolved, type: boolean }
+    policy: { readOnly: true, timeout: 10s, maxRequests: 10 }

@@ -1,0 +1,167 @@
+apiVersion: studio.grafana.io/v1alpha1
+kind: Connector
+metadata:
+  id: order-management
+  name: Order Management
+  version: 1.0.0
+  description: Internal order management integration
+  owner: commerce-platform
+  tags: [commerce, orders]
+connection:
+  protocol: http
+  configuration:
+    type: object
+    required: [baseURL]
+    properties:
+      baseURL:
+        type: string
+        format: uri
+        title: Base URL
+        default: http://mockapi:8081
+  authentication:
+    type: bearer
+    credentialRef: apiToken
+  secrets:
+    - name: apiToken
+      title: API token
+      description: Service token issued by the order platform.
+      required: true
+  healthCheck:
+    path: /health
+discovery:
+  provider: openapi
+  source: imported-specification
+capabilities:
+  - id: listOrders
+    name: List orders
+    description: Retrieve orders matching the supplied filters
+    type: query
+    provenance: [declared]
+    inputSchema:
+      type: object
+      properties:
+        status:
+          type: string
+          title: Order status
+          enum: [completed, failed, pending]
+        region:
+          type: string
+          title: Region
+          enum: [emea, amer, apac]
+        limit:
+          type: integer
+          title: Maximum results
+          minimum: 1
+          maximum: 1000
+          default: 100
+    presentation:
+      fields:
+        limit:
+          helpText: Maximum number of orders to return
+    execution:
+      protocol: http
+      method: GET
+      path: /orders
+      queryParameters:
+        status: { from: input.status }
+        region: { from: input.region }
+        limit: { from: input.limit }
+    output:
+      format: table
+      extraction:
+        type: jsonpath
+        expression: $.orders
+      fields:
+        - { name: order_id, source: $.id, type: string, nullable: false }
+        - { name: created_at, source: $.created_at, type: time, format: RFC3339, nullable: false }
+        - { name: status, source: $.status, type: string, nullable: false }
+        - { name: region, source: $.region, type: string }
+        - { name: channel, source: $.channel, type: string }
+        - { name: amount, source: $.amount, type: float64, unit: currencyUSD }
+        - { name: customer, source: $.customer.name, type: string }
+    policy:
+      readOnly: true
+      timeout: 10s
+      maxRows: 10000
+      maxResponseBytes: 5242880
+      maxRequests: 5
+    examples:
+      - name: Failed orders
+        parameters: { status: failed, limit: 50 }
+  - id: getOrder
+    name: Retrieve order
+    type: query
+    provenance: [declared]
+    inputSchema:
+      type: object
+      required: [orderId]
+      properties:
+        orderId:
+          type: string
+          title: Order ID
+          maxLength: 64
+    execution:
+      protocol: http
+      method: GET
+      path: /orders/{orderId}
+      pathParameters:
+        orderId: { from: input.orderId }
+    output:
+      format: table
+      extraction: { type: jsonpath, expression: $ }
+      fields:
+        - { name: order_id, source: $.id, type: string }
+        - { name: status, source: $.status, type: string }
+        - { name: amount, source: $.amount, type: float64 }
+        - { name: customer, source: $.customer.name, type: string }
+        - { name: created_at, source: $.created_at, type: time }
+    policy: { readOnly: true, timeout: 10s, maxRows: 1 }
+  - id: orderStatistics
+    name: Order statistics
+    description: Order counts and revenue grouped by a dimension
+    type: query
+    provenance: [declared]
+    inputSchema:
+      type: object
+      required: [groupBy]
+      properties:
+        groupBy:
+          type: string
+          title: Group by
+          enum: [status, region, channel]
+          default: status
+    execution:
+      protocol: http
+      method: GET
+      path: /orders/statistics
+      queryParameters:
+        groupBy: { from: input.groupBy }
+    output:
+      format: table
+      extraction: { type: jsonpath, expression: $.statistics }
+      fields:
+        - { name: key, source: $.key, type: string }
+        - { name: orders, source: $.orders, type: int64 }
+        - { name: revenue, source: $.revenue, type: float64, unit: currencyUSD }
+    policy: { readOnly: true, timeout: 10s }
+  - id: orderTimeseries
+    name: Orders over time
+    description: Hourly order counts by status for the dashboard time range
+    type: query
+    provenance: [declared]
+    execution:
+      protocol: http
+      method: GET
+      path: /orders/timeseries
+      queryParameters:
+        from: { from: context.timeRange.from }
+        to: { from: context.timeRange.to }
+    output:
+      format: timeseries
+      extraction: { type: jsonpath, expression: $.points }
+      fields:
+        - { name: time, source: $.time, type: time }
+        - { name: completed, source: $.completed, type: int64 }
+        - { name: failed, source: $.failed, type: int64 }
+        - { name: pending, source: $.pending, type: int64 }
+    policy: { readOnly: true, timeout: 10s }
