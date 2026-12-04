@@ -102,6 +102,9 @@ func (m *Metrics) PolicyDenied(kind string) { m.policyDenials.WithLabelValues(ki
 // LimitExceeded implements execution.Recorder.
 func (m *Metrics) LimitExceeded(limit string) { m.limitsExceeded.WithLabelValues(limit).Inc() }
 
+// hclogTimeFormat is the timestamp layout go-plugin expects in JSON logs.
+const hclogTimeFormat = "2006-01-02T15:04:05.000000Z07:00"
+
 // NewLogger returns a JSON slog logger whose records use the keys Grafana's
 // plugin host understands (@level, @message, @timestamp), so plugin logs
 // appear with the correct level in Grafana's own log output.
@@ -121,7 +124,10 @@ func NewLogger(w io.Writer, component string) *slog.Logger {
 			}
 			switch a.Key {
 			case slog.TimeKey:
+				// The plugin host parses exactly this layout; anything else is
+				// logged as an unparsed line.
 				a.Key = "@timestamp"
+				a.Value = slog.StringValue(a.Value.Time().Format(hclogTimeFormat))
 			case slog.LevelKey:
 				a.Key = "@level"
 				a.Value = slog.StringValue(strings.ToLower(a.Value.String()))
