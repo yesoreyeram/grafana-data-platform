@@ -3,6 +3,7 @@
 package observability
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -62,7 +63,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 
 func register[T prometheus.Collector](reg prometheus.Registerer, c T) T {
 	if err := reg.Register(c); err != nil {
-		if are, ok := err.(prometheus.AlreadyRegisteredError); ok {
+		var are prometheus.AlreadyRegisteredError
+		if errors.As(err, &are) {
 			if existing, ok := are.ExistingCollector.(T); ok {
 				return existing
 			}

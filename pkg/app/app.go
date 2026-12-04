@@ -97,7 +97,7 @@ type handler func(w http.ResponseWriter, r *http.Request, c caller) error
 func (a *App) guard(minRole string, h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		pc := backend.PluginConfigFromContext(r.Context())
-		c := caller{orgID: pc.OrgID}
+		c := caller{orgID: orgID(pc)}
 		if pc.User != nil {
 			c.login, c.role = pc.User.Login, pc.User.Role
 			if c.login == "" {
@@ -118,6 +118,23 @@ func (a *App) guard(minRole string, h handler) http.HandlerFunc {
 			a.writeErr(w, err)
 		}
 	}
+}
+
+// orgID resolves the caller's organization from the request namespace:
+// "default" is organization 1, "org-<n>" is organization n and a Grafana
+// Cloud "stacks-<id>" namespace has a single organization. Older Grafana
+// versions only set the deprecated OrgID field.
+func orgID(pc backend.PluginContext) int64 {
+	switch ns := pc.Namespace; {
+	case ns == "default", strings.HasPrefix(ns, "stacks-"):
+		return 1
+	case strings.HasPrefix(ns, "org-"):
+		if n, err := strconv.ParseInt(strings.TrimPrefix(ns, "org-"), 10, 64); err == nil && n > 0 {
+			return n
+		}
+		return 0
+	}
+	return pc.OrgID //nolint:staticcheck // fallback for Grafana versions without namespaces
 }
 
 func (a *App) routes() *http.ServeMux {

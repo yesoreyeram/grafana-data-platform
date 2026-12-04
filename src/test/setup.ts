@@ -18,7 +18,10 @@ if (!window.matchMedia) {
       matches: false,
       media: query,
       onchange: null,
+      // Legacy listeners are still called by some Grafana UI components.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
       addListener: () => {},
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
       removeListener: () => {},
       addEventListener: () => {},
       removeEventListener: () => {},

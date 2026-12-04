@@ -54,7 +54,7 @@ func newMapper(fields []spec.Field) (*mapper, error) {
 	for _, f := range fields {
 		p, err := jsonpath.Compile(f.Source)
 		if err != nil {
-			return nil, fmt.Errorf("field %q: %v", f.Name, err)
+			return nil, fmt.Errorf("field %q: %w", f.Name, err)
 		}
 		m.fields = append(m.fields, compiledField{Field: f, path: p})
 	}

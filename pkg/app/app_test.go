@@ -71,7 +71,7 @@ func (h *harness) call(role, method, path string, body any) (int, []byte) {
 	s := &sender{}
 	u := strings.SplitN(path, "?", 2)
 	req := &backend.CallResourceRequest{
-		PluginContext: backend.PluginContext{OrgID: 1, User: user},
+		PluginContext: backend.PluginContext{Namespace: "default", User: user},
 		Method:        method, Path: strings.TrimPrefix(u[0], "/"), URL: path, Body: b,
 		Headers: map[string][]string{"Content-Type": {"application/json"}},
 	}
@@ -238,5 +238,17 @@ func TestDiscoveryAndCreate(t *testing.T) {
 	}
 	if status, _ = h.call("Editor", http.MethodPost, "/connectors", fmt.Sprintf(`{"definition":%s}`, res.Draft)); status != http.StatusConflict {
 		t.Fatalf("duplicate create: %d, want 409", status)
+	}
+}
+
+func TestOrgIDFromNamespace(t *testing.T) {
+	cases := map[string]int64{"default": 1, "org-7": 7, "stacks-123": 1, "org-x": 0, "org-0": 0}
+	for ns, want := range cases {
+		if got := orgID(backend.PluginContext{Namespace: ns}); got != want {
+			t.Errorf("orgID(%q) = %d, want %d", ns, got, want)
+		}
+	}
+	if got := orgID(backend.PluginContext{OrgID: 3}); got != 3 { //nolint:staticcheck // legacy field
+		t.Errorf("legacy OrgID = %d, want 3", got)
 	}
 }

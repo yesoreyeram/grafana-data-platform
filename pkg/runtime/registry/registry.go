@@ -144,12 +144,12 @@ func (s *Store) persist(orgID int64, st *orgState) error {
 		return err
 	}
 	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
 		return err
 	}
 	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
+		_ = os.Remove(tmp.Name())
 		return err
 	}
 	return os.Rename(tmp.Name(), s.file(orgID))
@@ -333,7 +333,7 @@ func (s *Store) Publish(orgID int64, id, version, actor string) (*Record, *Versi
 	def.Metadata.Version = version
 	spec.Normalize(def)
 	if diags := spec.Validate(def); diags.HasErrors() {
-		return nil, nil, fmt.Errorf("%v: %w", diags.Err(), ErrInvalid)
+		return nil, nil, fmt.Errorf("%w: %w", diags.Err(), ErrInvalid)
 	}
 	sum, err := spec.Checksum(def)
 	if err != nil {

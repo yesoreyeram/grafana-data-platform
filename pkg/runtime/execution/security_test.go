@@ -32,7 +32,7 @@ func TestSSRFDestinationsAreDenied(t *testing.T) {
 		t.Run(base, func(t *testing.T) {
 			conn := execution.Connection{Config: map[string]any{"baseURL": base}, Secrets: map[string]string{"apiToken": "t"}}
 			_, err := e.Execute(context.Background(), c, conn, execution.Invocation{CapabilityID: "listOrders"})
-			expectCategory(t, err, execution.CategoryNetworkPolicy)
+			_ = expectCategory(t, err, execution.CategoryNetworkPolicy)
 		})
 	}
 }
@@ -42,7 +42,7 @@ func TestMetadataBlockedEvenWhenPrivateAllowed(t *testing.T) {
 	e := execution.New(execution.Options{Network: policy.Network{AllowHTTP: true, AllowPrivate: true, PrivateHosts: []string{"169.254.169.254"}}})
 	conn := execution.Connection{Config: map[string]any{"baseURL": "http://169.254.169.254"}, Secrets: map[string]string{"apiToken": "t"}}
 	_, err := e.Execute(context.Background(), c, conn, execution.Invocation{CapabilityID: "listOrders"})
-	expectCategory(t, err, execution.CategoryNetworkPolicy)
+	_ = expectCategory(t, err, execution.CategoryNetworkPolicy)
 }
 
 func TestSchemeRestrictions(t *testing.T) {
@@ -67,7 +67,7 @@ func TestRedirectsToOtherHostsAreRejected(t *testing.T) {
 		if r.Header.Get("Authorization") != "" {
 			leaked.Store(true)
 		}
-		w.Write([]byte(`{"orders":[]}`))
+		_, _ = w.Write([]byte(`{"orders":[]}`))
 	}))
 	defer evil.Close()
 	// "localhost" and "127.0.0.1" are different hosts as far as the connection is concerned.
@@ -80,7 +80,7 @@ func TestRedirectsToOtherHostsAreRejected(t *testing.T) {
 
 	e := execution.New(execution.Options{Network: policy.Network{AllowHTTP: true, PrivateHosts: []string{"127.0.0.1", "localhost"}}})
 	_, err := e.Execute(context.Background(), connector(t, "order-management/connector.yaml"), ordersConn(origin), execution.Invocation{CapabilityID: "listOrders"})
-	expectCategory(t, err, execution.CategoryNetworkPolicy)
+	_ = expectCategory(t, err, execution.CategoryNetworkPolicy)
 	if leaked.Load() {
 		t.Fatal("credentials were forwarded to another host")
 	}
@@ -92,7 +92,7 @@ func TestCredentialsStrippedOnAllowedCrossHostRedirect(t *testing.T) {
 		if r.Header.Get("Authorization") != "" {
 			leaked.Store(true)
 		}
-		w.Write([]byte(`{"orders":[]}`))
+		_, _ = w.Write([]byte(`{"orders":[]}`))
 	}))
 	defer other.Close()
 	otherURL, _ := url.Parse(other.URL)
@@ -117,7 +117,7 @@ func TestAPIKeyHeaderAndConstantsCannotInjectHeaders(t *testing.T) {
 	var got http.Header
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r.Header.Clone()
-		w.Write([]byte(`[]`))
+		_, _ = w.Write([]byte(`[]`))
 	}))
 	defer srv.Close()
 	c := connector(t, "deployments/connector.yaml")
@@ -132,13 +132,13 @@ func TestAPIKeyHeaderAndConstantsCannotInjectHeaders(t *testing.T) {
 
 	conn.Secrets["apiKey"] = "abc\r\nX-Evil: 1"
 	_, err := e.Execute(context.Background(), c, conn, execution.Invocation{CapabilityID: "listServices"})
-	expectCategory(t, err, execution.CategoryAuthentication)
+	_ = expectCategory(t, err, execution.CategoryAuthentication)
 }
 
 func TestErrorsNeverContainSecrets(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(401)
-		w.Write([]byte(r.Header.Get("Authorization")))
+		_, _ = w.Write([]byte(r.Header.Get("Authorization")))
 	}))
 	defer srv.Close()
 	e := execution.New(execution.Options{Network: localPolicy})
@@ -155,6 +155,6 @@ func TestWriteOperationsRefused(t *testing.T) {
 	c.Capabilities[0].Execution.Method = "DELETE"
 	e := execution.New(execution.Options{Network: localPolicy})
 	_, err := e.Execute(context.Background(), c, execution.Connection{Config: map[string]any{"baseURL": "http://127.0.0.1:1"}}, execution.Invocation{CapabilityID: "listOrders"})
-	expectCategory(t, err, execution.CategoryAuthorization)
+	_ = expectCategory(t, err, execution.CategoryAuthorization)
 	_ = spec.FormatTable
 }

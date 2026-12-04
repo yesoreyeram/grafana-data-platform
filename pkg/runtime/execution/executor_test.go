@@ -111,7 +111,7 @@ func TestPathParameterEscaping(t *testing.T) {
 	var gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.EscapedPath()
-		w.Write([]byte(`{"id":"x","status":"ok"}`))
+		_, _ = w.Write([]byte(`{"id":"x","status":"ok"}`))
 	}))
 	defer srv.Close()
 	e := execution.New(execution.Options{Network: localPolicy})
@@ -124,7 +124,7 @@ func TestPathParameterEscaping(t *testing.T) {
 		t.Fatalf("path was not escaped: %s", gotPath)
 	}
 	_, err = e.Execute(context.Background(), c, ordersConn(srv), execution.Invocation{CapabilityID: "getOrder", Parameters: map[string]any{"orderId": ".."}})
-	expectCategory(t, err, execution.CategoryValidation)
+	_ = expectCategory(t, err, execution.CategoryValidation)
 }
 
 func TestValidationErrors(t *testing.T) {
@@ -140,7 +140,7 @@ func TestValidationErrors(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := e.Execute(context.Background(), c, ordersConn(srv), inv)
-			expectCategory(t, err, execution.CategoryValidation)
+			_ = expectCategory(t, err, execution.CategoryValidation)
 		})
 	}
 }
@@ -158,7 +158,7 @@ func TestAuthenticationErrors(t *testing.T) {
 	}
 	conn.Secrets = nil
 	_, err = e.Execute(context.Background(), c, conn, execution.Invocation{CapabilityID: "listOrders"})
-	expectCategory(t, err, execution.CategoryAuthentication)
+	_ = expectCategory(t, err, execution.CategoryAuthentication)
 }
 
 func TestDeploymentsPaginationAndUnixTime(t *testing.T) {
@@ -202,12 +202,12 @@ func TestDeploymentsPaginationAndUnixTime(t *testing.T) {
 
 func TestContractViolation(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"orders":[{"id":"1","status":"ok","created_at":"not a time"}]}`))
+		_, _ = w.Write([]byte(`{"orders":[{"id":"1","status":"ok","created_at":"not a time"}]}`))
 	}))
 	defer srv.Close()
 	e := execution.New(execution.Options{Network: localPolicy})
 	_, err := e.Execute(context.Background(), connector(t, "order-management/connector.yaml"), ordersConn(srv), execution.Invocation{CapabilityID: "listOrders"})
-	expectCategory(t, err, execution.CategoryContract)
+	_ = expectCategory(t, err, execution.CategoryContract)
 }
 
 func TestUpstreamErrors(t *testing.T) {
@@ -215,10 +215,10 @@ func TestUpstreamErrors(t *testing.T) {
 		handler http.HandlerFunc
 		cat     execution.Category
 	}{
-		"malformed json": {func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{"orders":[`)) }, execution.CategoryParsing},
+		"malformed json": {func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"orders":[`)) }, execution.CategoryParsing},
 		"server error": {func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(500)
-			w.Write([]byte(`{"error":"secret internal detail"}`))
+			_, _ = w.Write([]byte(`{"error":"secret internal detail"}`))
 		}, execution.CategoryUpstream},
 		"rate limit": {func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Retry-After", "30")
@@ -226,7 +226,7 @@ func TestUpstreamErrors(t *testing.T) {
 		}, execution.CategoryRateLimit},
 		"forbidden": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(403) }, execution.CategoryAuthorization},
 		"oversized": {func(w http.ResponseWriter, _ *http.Request) {
-			w.Write([]byte(`{"orders":"` + strings.Repeat("x", 6<<20) + `"}`))
+			_, _ = w.Write([]byte(`{"orders":"` + strings.Repeat("x", 6<<20) + `"}`))
 		}, execution.CategoryResourceLimit},
 		"slow": {func(w http.ResponseWriter, r *http.Request) {
 			select {
@@ -261,7 +261,7 @@ func TestCancellation(t *testing.T) {
 	e := execution.New(execution.Options{Network: localPolicy})
 	start := time.Now()
 	_, err := e.Execute(ctx, connector(t, "order-management/connector.yaml"), ordersConn(srv), execution.Invocation{CapabilityID: "listOrders"})
-	expectCategory(t, err, execution.CategoryCanceled)
+	_ = expectCategory(t, err, execution.CategoryCanceled)
 	if time.Since(start) > 2*time.Second {
 		t.Fatal("cancellation was not propagated")
 	}

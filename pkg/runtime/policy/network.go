@@ -175,7 +175,7 @@ func (n Network) DialContext(ctx context.Context, network, address string) (net.
 			return nil, err
 		}
 	}
-	var lastErr error = deniedf("no addresses for %s", host)
+	lastErr := deniedf("no addresses for %s", host)
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	for _, ip := range addrs {
 		if err := n.CheckIP(ip, privateAllowed); err != nil {

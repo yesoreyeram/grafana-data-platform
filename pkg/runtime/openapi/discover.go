@@ -735,7 +735,7 @@ func clean(s string) string {
 
 func isSimpleKey(k string) bool {
 	for _, r := range k {
-		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-') {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '-' {
 			return false
 		}
 	}

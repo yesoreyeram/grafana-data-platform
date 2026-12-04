@@ -3,7 +3,12 @@
   "compilerOptions": {
     "strict": true,
     "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "rootDir": "."
   },
-  "include": ["src", ".config/types", "tests"]
+  "include": [
+    "src",
+    ".config/types",
+    "tests"
+  ]
 }
