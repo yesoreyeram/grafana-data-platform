@@ -28,11 +28,16 @@ func main() {
 	}
 	network := policy.FromEnv()
 	logger.Info("starting", "allowHttp", network.AllowHTTP, "allowPrivate", network.AllowPrivate, "privateHosts", network.PrivateHosts)
+	discoveryURLs, err := studioapp.URLAllowlistFromEnv()
+	if err != nil {
+		logger.Warn("discovery URL allowlist", "error", err)
+	}
 	deps := studioapp.Dependencies{
-		Registry: store,
-		Network:  network,
-		Logger:   logger,
-		Metrics:  observability.NewMetrics(prometheus.DefaultRegisterer),
+		Registry:      store,
+		Network:       network,
+		Logger:        logger,
+		Metrics:       observability.NewMetrics(prometheus.DefaultRegisterer),
+		DiscoveryURLs: discoveryURLs,
 	}
 	if err := app.Manage(studioapp.PluginID, studioapp.NewFactory(deps), app.ManageOpts{}); err != nil {
 		logger.Error("plugin exited", "error", err)

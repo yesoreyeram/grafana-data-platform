@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,11 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessWith(t, nil)
+}
+
+func newHarnessWith(t *testing.T, discoveryURLs URLAllowlist) *harness {
+	t.Helper()
 	store, err := registry.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -39,6 +45,8 @@ func newHarness(t *testing.T) *harness {
 		Network:  policy.Network{AllowHTTP: true, PrivateHosts: []string{"127.0.0.1"}},
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Metrics:  observability.NewMetrics(prometheus.NewRegistry()),
+
+		DiscoveryURLs: discoveryURLs,
 	})
 	inst, err := f(context.Background(), backend.AppInstanceSettings{})
 	if err != nil {
@@ -250,5 +258,100 @@ func TestOrgIDFromNamespace(t *testing.T) {
 	}
 	if got := orgID(backend.PluginContext{OrgID: 3}); got != 3 { //nolint:staticcheck // legacy field
 		t.Errorf("legacy OrgID = %d, want 3", got)
+	}
+}
+
+func TestDiscoveryFromURL(t *testing.T) {
+	doc, err := fs.ReadFile(examples.FS, "deployments/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+			t.Error("credentials were sent with the document request")
+		}
+		switch r.URL.Path {
+		case "/specs/deployments.json":
+			_, _ = w.Write(doc)
+		case "/specs/redirect":
+			http.Redirect(w, r, "/private/spec.json", http.StatusFound)
+		case "/specs/large.json":
+			_, _ = w.Write(make([]byte, 6<<20))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	discover := func(h *harness, u string) (int, []byte) {
+		return h.call("Editor", http.MethodPost, "/discovery/openapi",
+			map[string]any{"provider": "openapi", "source": map[string]string{"type": "url", "url": u}})
+	}
+
+	if status, body := discover(newHarness(t), srv.URL+"/specs/deployments.json"); status != http.StatusBadRequest || !strings.Contains(string(body), "not enabled") {
+		t.Fatalf("disabled: %d %s", status, body)
+	}
+
+	allow, err := ParseURLAllowlist(srv.URL + "/specs/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarnessWith(t, allow)
+	status, body := discover(h, srv.URL+"/specs/deployments.json")
+	if status != http.StatusOK {
+		t.Fatalf("discover: %d %s", status, body)
+	}
+	var res struct {
+		Draft struct {
+			Discovery struct{ Source string } `json:"discovery"`
+		} `json:"connectorDraft"`
+	}
+	if err := json.Unmarshal(body, &res); err != nil || res.Draft.Discovery.Source != srv.URL+"/specs/deployments.json" {
+		t.Fatalf("provenance: %v %+v", err, res.Draft.Discovery)
+	}
+
+	for name, tc := range map[string]struct{ url, want string }{
+		"outside the prefix": {srv.URL + "/private/spec.json", "approved discovery URLs"},
+		"path traversal":     {srv.URL + "/specs/../private/spec.json", "approved discovery URLs"},
+		"redirect outside":   {srv.URL + "/specs/redirect", "approved discovery URLs"},
+		"not found":          {srv.URL + "/specs/missing.json", "HTTP 404"},
+		"too large":          {srv.URL + "/specs/large.json", "larger than"},
+		"credentials in URL": {strings.Replace(srv.URL, "http://", "http://u:p@", 1) + "/specs/deployments.json", "approved discovery URLs"},
+		"metadata address":   {"http://169.254.169.254/specs/x", "approved discovery URLs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, body := discover(h, tc.url)
+			if status != http.StatusBadRequest || !strings.Contains(string(body), tc.want) {
+				t.Fatalf("%d %s", status, body)
+			}
+		})
+	}
+	if status, _ := h.call("Viewer", http.MethodPost, "/discovery/openapi", nil); status != http.StatusForbidden {
+		t.Fatalf("viewer: %d", status)
+	}
+}
+
+func TestURLAllowlist(t *testing.T) {
+	l, err := ParseURLAllowlist("https://specs.example.com/apis/, https://api.example.com/openapi.json, ftp://x, https://u:p@h/")
+	if err == nil || len(l) != 2 {
+		t.Fatalf("got %d prefixes, err %v", len(l), err)
+	}
+	for u, want := range map[string]bool{
+		"https://specs.example.com/apis/orders.yaml":    true,
+		"https://SPECS.example.com/apis/v1/orders.yaml": true,
+		"https://specs.example.com/apis":                false,
+		"https://specs.example.com/apisx/orders.yaml":   false,
+		"http://specs.example.com/apis/orders.yaml":     false,
+		"https://specs.example.com/apis/%2e%2e/secret":  false,
+		"https://api.example.com/openapi.json":          true,
+		"https://api.example.com/openapi.json.bak":      false,
+		"https://api.example.com:8443/openapi.json":     false,
+	} {
+		parsed, _ := url.Parse(u)
+		if got := l.Allows(parsed); got != want {
+			t.Errorf("Allows(%s) = %v, want %v", u, got, want)
+		}
 	}
 }

@@ -24,7 +24,7 @@ import { ApiError, api } from '../../api/client';
 import { connectorUrl } from '../../constants';
 import { blankConnector, slugify } from '../../shared/connector';
 import { DiagnosticsList } from '../../shared/Diagnostics';
-import { useLoader } from '../../shared/hooks';
+import { useLoader, useStudioSettings } from '../../shared/hooks';
 import { Diagnostic, DiscoveryResult } from '../../shared/types';
 
 type Source = 'openapi' | 'import' | 'blank';
@@ -72,19 +72,22 @@ function FromOpenAPI() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; diagnostics: Diagnostic[] }>();
   const [result, setResult] = useState<DiscoveryResult>();
+  const [docURL, setDocURL] = useState('');
+  const allowedURLs = useStudioSettings()?.discovery?.allowedURLs ?? [];
 
-  const discover = async (text = content) => {
+  const run = async (call: () => Promise<DiscoveryResult>) => {
     setBusy(true);
     setError(undefined);
     setResult(undefined);
     try {
-      setResult(await api.discoverOpenAPI(text));
+      setResult(await call());
     } catch (e) {
       setError(errorDiagnostics(e));
     } finally {
       setBusy(false);
     }
   };
+  const discover = (text = content) => run(() => api.discoverOpenAPI(text));
 
   const loadExample = async (id: string) => {
     const doc = await api.example(id, 'openapi');
@@ -100,8 +103,7 @@ function FromOpenAPI() {
     <Stack direction="column" gap={2}>
       <Text element="h3">1. Provide an OpenAPI 3 document</Text>
       <Text color="secondary">
-        The document is parsed on the server; nothing is fetched from the network. Only GET operations become
-        capabilities and every operation is read-only.
+        The document is parsed on the server. Only GET operations become capabilities and every operation is read-only.
       </Text>
       {examples.value && examples.value.length > 0 && (
         <div className={styles.examples}>
@@ -115,6 +117,31 @@ function FromOpenAPI() {
             </Card>
           ))}
         </div>
+      )}
+      {allowedURLs.length > 0 && (
+        <Field
+          label="Import from URL"
+          description={`Approved by your administrator: ${allowedURLs.join(', ')}. The document is downloaded by Grafana without credentials.`}
+          noMargin
+        >
+          <Stack direction="row" gap={1}>
+            <Input
+              id="openapi-url"
+              width={70}
+              value={docURL}
+              placeholder={`${allowedURLs[0]}openapi.json`}
+              onChange={(e) => setDocURL(e.currentTarget.value)}
+            />
+            <Button
+              variant="secondary"
+              icon={busy ? 'spinner' : 'cloud-download'}
+              disabled={!docURL.trim() || busy}
+              onClick={() => run(() => api.discoverOpenAPIFromURL(docURL.trim()))}
+            >
+              Import
+            </Button>
+          </Stack>
+        </Field>
       )}
       <Field label="OpenAPI document" description="JSON or YAML, up to 5 MiB." noMargin>
         <TextArea

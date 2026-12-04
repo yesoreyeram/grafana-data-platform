@@ -41,6 +41,9 @@ type Dependencies struct {
 	Network  policy.Network
 	Logger   *slog.Logger
 	Metrics  *observability.Metrics
+	// DiscoveryURLs are the approved URL prefixes for importing OpenAPI
+	// documents. Empty disables URL import.
+	DiscoveryURLs URLAllowlist
 }
 
 // App is the app plugin instance.
@@ -48,6 +51,7 @@ type App struct {
 	backend.CallResourceHandler
 	deps     Dependencies
 	executor *execution.Executor
+	fetcher  *specFetcher
 }
 
 var _ instancemgmt.InstanceDisposer = (*App)(nil)
@@ -55,7 +59,8 @@ var _ instancemgmt.InstanceDisposer = (*App)(nil)
 // NewFactory returns the app instance factory.
 func NewFactory(deps Dependencies) func(context.Context, backend.AppInstanceSettings) (instancemgmt.Instance, error) {
 	return func(_ context.Context, _ backend.AppInstanceSettings) (instancemgmt.Instance, error) {
-		a := &App{deps: deps, executor: execution.New(execution.Options{Network: deps.Network, Logger: deps.Logger, Metrics: deps.Metrics})}
+		a := &App{deps: deps, executor: execution.New(execution.Options{Network: deps.Network, Logger: deps.Logger, Metrics: deps.Metrics}),
+			fetcher: newSpecFetcher(deps.Network, deps.DiscoveryURLs, nil)}
 		a.CallResourceHandler = httpadapter.New(a.routes())
 		return a, nil
 	}
@@ -240,6 +245,7 @@ func (a *App) settings(w http.ResponseWriter, _ *http.Request, c caller) error {
 			"maxSpecificationBytes": openapi.MaxDocumentBytes, "maxOperations": openapi.MaxOperations,
 		},
 		"apiVersion": spec.APIVersion,
+		"discovery":  map[string]any{"allowedURLs": a.deps.DiscoveryURLs.Strings()},
 	})
 	return nil
 }
@@ -291,6 +297,7 @@ type discoveryRequest struct {
 	Source   struct {
 		Type    string `json:"type"`
 		Content string `json:"content"`
+		URL     string `json:"url,omitempty"`
 	} `json:"source"`
 }
 
@@ -302,14 +309,28 @@ func (a *App) discover(w http.ResponseWriter, r *http.Request, c caller) error {
 	if req.Provider != "" && req.Provider != "openapi" {
 		return badRequest("unsupported discovery provider %q", req.Provider)
 	}
-	if req.Source.Type != "" && req.Source.Type != "document" {
-		return badRequest("only pasted or uploaded documents are supported; remote URLs are not fetched")
+	content := []byte(req.Source.Content)
+	switch req.Source.Type {
+	case "", "document":
+	case "url":
+		b, err := a.fetcher.fetch(r.Context(), req.Source.URL)
+		if err != nil {
+			a.deps.Logger.Warn("openapi document fetch failed", "org", c.orgID, "error", err)
+			return err
+		}
+		content = b
+		a.audit(c, "discovery.fetched", "", "")
+	default:
+		return badRequest("unsupported source type %q", req.Source.Type)
 	}
 	start := time.Now()
-	res, err := openapi.Discover([]byte(req.Source.Content))
+	res, err := openapi.Discover(content)
 	a.deps.Metrics.Discovery.Observe(time.Since(start).Seconds())
 	if err != nil {
 		return badRequest("%v", err)
+	}
+	if req.Source.Type == "url" && res.Draft.Discovery != nil {
+		res.Draft.Discovery.Source = req.Source.URL
 	}
 	a.deps.Logger.Info("openapi discovery", "org", c.orgID, "operations", len(res.Operations), "capabilities", len(res.Draft.Capabilities), "durationMs", time.Since(start).Milliseconds())
 	writeJSON(w, http.StatusOK, res)

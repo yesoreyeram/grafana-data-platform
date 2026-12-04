@@ -5,14 +5,18 @@
 package mockapi
 
 import (
+	crand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/yesoreyeram/grafana-data-platform/examples"
@@ -22,6 +26,12 @@ import (
 const (
 	OrdersToken    = "orders-demo-token"
 	DeploymentsKey = "deploy-demo-key"
+	// OrdersClientID and OrdersClientSecret obtain short-lived tokens from
+	// the orders API's OAuth 2.0 token endpoint (client credentials grant).
+	OrdersClientID     = "orders-demo-client"
+	OrdersClientSecret = "orders-demo-secret"
+	// OrdersTokenLifetime is the lifetime of issued access tokens.
+	OrdersTokenLifetime = 10 * time.Minute
 )
 
 // Order is a demo order.
@@ -183,9 +193,12 @@ func OrdersHandler(d *Data) http.Handler {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
+	tokens := &issuedTokens{tokens: map[string]time.Time{}}
+	mux.HandleFunc("POST /oauth/token", tokens.serve)
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Authorization") != "Bearer "+OrdersToken {
+			bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if bearer != OrdersToken && !tokens.valid(bearer) {
 				errorJSON(w, http.StatusUnauthorized, "invalid or missing bearer token")
 				return
 			}
@@ -426,4 +439,49 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// issuedTokens is a minimal OAuth 2.0 client credentials token endpoint.
+type issuedTokens struct {
+	mu     sync.Mutex
+	tokens map[string]time.Time
+}
+
+func (t *issuedTokens) serve(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil || r.PostForm.Get("grant_type") != "client_credentials" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unsupported_grant_type"})
+		return
+	}
+	id, secret, ok := r.BasicAuth()
+	if ok {
+		id, _ = url.QueryUnescape(id)
+		secret, _ = url.QueryUnescape(secret)
+	} else {
+		id, secret = r.PostForm.Get("client_id"), r.PostForm.Get("client_secret")
+	}
+	if id != OrdersClientID || secret != OrdersClientSecret {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client"})
+		return
+	}
+	b := make([]byte, 16)
+	_, _ = crand.Read(b)
+	tok := "oauth-" + hex.EncodeToString(b)
+	now := time.Now()
+	t.mu.Lock()
+	for k, exp := range t.tokens {
+		if now.After(exp) {
+			delete(t.tokens, k)
+		}
+	}
+	t.tokens[tok] = now.Add(OrdersTokenLifetime)
+	t.mu.Unlock()
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"access_token": tok, "token_type": "Bearer", "expires_in": int(OrdersTokenLifetime.Seconds())})
+}
+
+func (t *issuedTokens) valid(tok string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	exp, ok := t.tokens[tok]
+	return ok && time.Now().Before(exp)
 }

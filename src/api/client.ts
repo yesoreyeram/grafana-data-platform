@@ -63,6 +63,8 @@ export const api = {
       provider: 'openapi',
       source: { type: 'document', content },
     }),
+  discoverOpenAPIFromURL: (url: string) =>
+    request<DiscoveryResult>('POST', '/discovery/openapi', { provider: 'openapi', source: { type: 'url', url } }),
   validateDocument: (doc: { content?: string; definition?: Connector }) =>
     request<ValidationResult>('POST', '/validate', doc),
 

@@ -287,4 +287,6 @@ export interface StudioSettings {
   network: { allowHttp: boolean; allowPrivateNetworks: boolean; allowedPrivateHosts?: string[] };
   limits: Record<string, string | number>;
   apiVersion: string;
+  /** URL prefixes an administrator approved for importing OpenAPI documents. */
+  discovery?: { allowedURLs?: string[] };
 }

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yesoreyeram/grafana-data-platform/pkg/mockapi"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/execution"
 	"github.com/yesoreyeram/grafana-data-platform/pkg/runtime/spec"
 )
@@ -350,5 +351,25 @@ func TestOAuth2TokenEndpointRedirectsAreRefused(t *testing.T) {
 	_ = expectCategory(t, err, execution.CategoryNetworkPolicy)
 	if o.tokenCalls.Load() != 0 {
 		t.Fatal("credentials were sent to the redirect target")
+	}
+}
+
+func TestMockOrdersOAuth(t *testing.T) {
+	srv := ordersServer(t)
+	c := connector(t, "order-management/connector.yaml")
+	c.Connection.Secrets = []spec.Secret{{Name: "clientId", Required: true}, {Name: "clientSecret", Required: true}}
+	c.Connection.Authentication = spec.Authentication{Type: spec.AuthOAuth2, TokenURL: "/oauth/token",
+		ClientIDRef: "clientId", ClientSecretRef: "clientSecret", ClientAuthentication: spec.ClientAuthBasic}
+	if err := spec.Validate(c).Err(); err != nil {
+		t.Fatal(err)
+	}
+	conn := execution.Connection{Config: map[string]any{"baseURL": srv.URL},
+		Secrets: map[string]string{"clientId": mockapi.OrdersClientID, "clientSecret": mockapi.OrdersClientSecret}}
+	res, err := newExecutor().Execute(context.Background(), c, conn, execution.Invocation{CapabilityID: "listOrders", Parameters: map[string]any{"limit": 5}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Rows() != 5 {
+		t.Fatalf("rows = %d", res.Rows())
 	}
 }
