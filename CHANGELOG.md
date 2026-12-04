@@ -34,3 +34,19 @@ All notable changes to this project are documented here. The format follows
   (`discovery_allowed_urls`).
 * Capability examples on the Test tab, and saving a test run as an example.
 * Health checks for all data sources from the Connections page.
+* Explain plans (**Test → Explain**, `POST /connectors/{id}/explain`): the request, redacted
+  headers, limits and network policy verdict, without secrets or sending anything.
+* Result caching per data source with `policy.cacheTTL` (at most 5 minutes).
+* Discovery providers (`pkg/runtime/discovery`, `GET /discovery/providers`) and protocol
+  adapters in the runtime.
+* Rediscovery (**Overview → API changes**): compare a connector with a newer API document,
+  see breaking changes and add new operations disabled.
+* Dependent dropdowns: `x-options.parameters` passes sibling parameter values to lookups.
+* A JSON mode in the query editor for editing the operation and parameters directly.
+* A getting-started checklist on the Connectors page, and search that matches operation
+  names and tags.
+
+### Changed
+
+* `POST /discovery/openapi` is now `POST /discovery/{provider}`; the old path still works
+  because `openapi` is a provider name.

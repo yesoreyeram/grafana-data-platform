@@ -51,6 +51,8 @@ binaries (`docker compose -f deploy/docker-compose.yaml restart grafana`).
 | New authentication method | Provider in `pkg/runtime/execution/auth.go`, fields and validation in `pkg/runtime/spec`, editor in `ConnectionTab.tsx`, schema, docs, tests |
 | New API endpoint | `pkg/app/app.go` route with the right role, `src/api/client.ts`, test in `pkg/app/app_test.go` |
 | New page | `src/pages`, registered in `src/pages/App.tsx` (and `src/plugin.json` includes for navigation) |
+| New discovery source | A `discovery.Provider` in its own package under `pkg/runtime`, registered in `NewFactory` (`pkg/app`), with tests; rediscovery and the UI pick it up |
+| New protocol | An adapter (execute and explain) in `pkg/runtime/execution/protocol.go`, the name in `spec.Protocols`, validation in `pkg/runtime/spec`, schema, docs, tests |
 | Example connector | `examples/<name>/{openapi,connector}.yaml`, `examples/embed.go`, mock handler in `pkg/mockapi`, then `make provisioning` |
 
 ## Style

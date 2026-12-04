@@ -23,7 +23,9 @@ trusted.
 | Malicious specifications | Strict decoding rejects unknown fields, YAML aliases and merge keys (no "billion laughs"), and oversized documents. Discovery never fetches external `$ref`s. Parsers are fuzzed (`make fuzz`). |
 | Tampered data source definitions | Each data source stores the connector's checksum. A snapshot that doesn't match is refused (fail closed) until a version is selected again. |
 | Privilege escalation | Caller identity and role come from Grafana's plugin context, never from request data. Viewers read; Editors create, edit, discover and test; Admins publish, change lifecycle and delete. Data sources are created through Grafana's own API with the signed-in user's permissions. |
-| Lookup abuse | The data source `options` endpoint runs only capabilities declared as an `x-options` source by some parameter. |
+| Lookup abuse | The data source `options` endpoint runs only capabilities declared as an `x-options` source by some parameter, and passes only the parameters that `x-options.parameters` declares. |
+| Cached results crossing users or credentials | Caching is opt-in per capability (`policy.cacheTTL`, at most 5 minutes) and applies only to data source queries. The key includes the data source, connector version, settings, parameters and a hash of the secrets, so changed credentials never see earlier results. Grafana's data source permissions decide who can query a data source, cached or not. Previews and health checks bypass the cache. The cache is bounded in entries and rows. |
+| Explain plans revealing secrets | Plans never need secrets, and credential headers are shown as `[credential]`. Explain is limited to Editors. |
 | Cross-organization access | The registry is partitioned by organization, resolved from the request namespace. |
 
 ## Operator network policy

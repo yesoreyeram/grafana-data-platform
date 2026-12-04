@@ -107,6 +107,7 @@ values and response bodies are never logged. The `executionId` also appears in t
 | *Save & test* passes but queries fail with `authentication` | The health check is a path probe that does not need credentials. Use a capability health check. |
 | `rate_limit` errors with *the connection's rate limit … does not allow another request* | Too many queries for the configured `requestsPerSecond`. Raise it (up to the connector's limit), or reduce panel refreshes. |
 | `authentication` errors mentioning *the token endpoint* | The OAuth client ID or secret is wrong, or the token URL is. The message includes the OAuth error code (for example `invalid_client`) when the server returns one. |
+| Panels show *results were served from the cache* and stale data | The capability sets `policy.cacheTTL`. Results are reused for that long per data source; lower or remove it. Each Grafana instance has its own in-memory cache, and restarting the plugin clears it. |
 | *importing from a URL is not enabled* | Set `discovery_allowed_urls` for the app. |
 | `resource_limit` errors | The API returned more than the size, row or request limits. Add filters or pagination size parameters, or raise the capability limits up to the maximums. |
 | Grafana shows *Plugin is unsigned* and does not load it | Add both IDs to `allow_loading_unsigned_plugins`. |

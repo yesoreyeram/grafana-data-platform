@@ -16,5 +16,6 @@ immutable once accepted; a later record supersedes an earlier one.
 | [0009](0009-no-remote-openapi-fetch.md) | OpenAPI documents are pasted or uploaded, not fetched | Superseded by 0010 |
 | [0010](0010-import-openapi-from-approved-urls.md) | Import OpenAPI documents from administrator-approved URL prefixes | Accepted |
 | [0011](0011-oauth2-retries-and-rate-limits.md) | OAuth 2.0 client credentials, bounded retries and client-side rate limits | Accepted |
+| [0012](0012-explain-cache-providers-and-rediscovery.md) | Explain plans, result caching, discovery providers and rediscovery | Accepted |
 
 Use [template.md](template.md) for new records.

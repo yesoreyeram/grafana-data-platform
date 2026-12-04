@@ -95,7 +95,7 @@ Complete examples: [`examples/order-management`](../examples/order-management) a
 | --- | --- |
 | `id` | `^[A-Za-z][A-Za-z0-9_.-]{0,127}$`, unique |
 | `type` | `query` returns data for panels; `resource` is a lookup used by `x-options` and variables |
-| `inputSchema` | Object schema of parameters: `string`, `integer`, `number`, `boolean`, or `array` of those, with `enum`, `minimum`/`maximum`, `minLength`/`maxLength`, `pattern`, `format`, `default`, `required`. `x-options: {capability, valueField, labelField}` fills a dropdown from a lookup capability |
+| `inputSchema` | Object schema of parameters: `string`, `integer`, `number`, `boolean`, or `array` of those, with `enum`, `minimum`/`maximum`, `minLength`/`maxLength`, `pattern`, `format`, `default`, `required`. `x-options: {capability, valueField, labelField, parameters}` fills a dropdown from a lookup capability. `parameters` maps the lookup's parameters to sibling parameters (for example `{team: team}`), so the dropdown narrows as they change; empty values are not sent |
 | `execution.method` | `GET` only; `policy.readOnly` must be `true` |
 | `execution.path` | Starts with `/`; `{name}` placeholders need a `pathParameters` binding. Values are path-escaped; `.`, `..` and empty values are rejected |
 | Bindings | `{from: input.<param>}`, `{from: connection.<setting>}`, `{from: context.timeRange.<from\|to\|fromMs\|toMs\|fromUnix\|toUnix>}` or `{value: <constant>}`. Secrets are never reachable from bindings |
@@ -107,6 +107,7 @@ Complete examples: [`examples/order-management`](../examples/order-management) a
 | `deprecated` | `{message, replacement}`: shown in the query editor |
 | `disabled` | Kept in the definition but not offered or executable |
 | `policy.retry.maxRetries` | 0–3 (default 2). Connection errors and HTTP 429, 502, 503 and 504 are retried with jittered exponential backoff, or after `Retry-After` when it is at most 30 s. Retries never extend the deadline |
+| `policy.cacheTTL` | Go duration, at most `5m`. Data source queries reuse identical results for this long. The cache key covers the data source, connector version, capability, parameters, settings, limits and secrets, and the time range when a binding reads `context.*`. Previews and health checks are never cached |
 | `examples` | `{name, parameters}` pairs, offered on the editor's Test tab |
 
 ### Limits
@@ -118,6 +119,7 @@ Complete examples: [`examples/order-management`](../examples/order-management) a
 | Response size (each response) | 5 MiB | 20 MiB |
 | Requests per execution (pagination) | 10 | 50 |
 | Retries per request | 2 | 3 |
+| Cache duration | none | 5 min (512 entries, 50,000 rows per plugin process) |
 | Rate limit | none | 1,000 requests/s, burst 100 |
 | Capabilities / fields per output | – | 500 / 500 |
 | Specification size | – | 5 MiB |
@@ -146,3 +148,17 @@ problems as plugin errors.
 connector version keeps them valid as long as capability IDs and parameter names remain.
 The query editor reports parameters that a new version no longer supports, and unknown or
 deprecated operations.
+
+**Rediscovery** (**Overview → API changes**) compares a connector with a newer version of
+its API document. Removed operations, removed or retyped parameters, newly required
+parameters and retyped fields are reported as breaking, because they invalidate saved
+queries. Publish such changes as a new major version; existing data sources keep the
+version they pinned until they upgrade.
+
+## Protocols and explain plans
+
+`execution.protocol` selects a protocol adapter. `http` is the only one. Each adapter
+executes requests and explains them: **Test → Explain** (`POST
+/connectors/{id}/explain`) shows the URL, headers with credentials replaced by
+`[credential]`, authentication, pagination, limits, caching and whether the network
+policy allows the URL, without sending anything and without secrets.

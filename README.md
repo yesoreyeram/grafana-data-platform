@@ -24,11 +24,11 @@ flowchart LR
 
 | Area | Capabilities |
 | --- | --- |
-| Discovery | OpenAPI 3.0/3.1 (JSON or YAML, pasted, uploaded or imported from administrator-approved URLs), bounded local `$ref` resolution, operation selection with reasons for anything unsupported, auth scheme mapping, inferred output fields, pagination hints, conventional health endpoint detection |
-| Authoring | Connector editor for metadata, connection settings, authentication (bearer, API key, Basic, OAuth 2.0 client credentials) and secrets, rate limits, health check, capabilities (parameters, path/query/header bindings, pagination, result mapping, limits, retries, examples) and the raw definition in YAML or JSON |
-| Testing | Run any capability against the real API with the unsaved working copy and secrets that are used once and never stored. See rows, a chart, typed fields, request count, retries, bytes and per-phase timings. Save a run as an example |
+| Discovery | OpenAPI 3.0/3.1 (JSON or YAML, pasted, uploaded or imported from administrator-approved URLs), bounded local `$ref` resolution, operation selection with reasons for anything unsupported, auth scheme mapping, inferred output fields, pagination hints, conventional health endpoint detection, and rediscovery that flags breaking API changes |
+| Authoring | Connector editor for metadata, connection settings, authentication (bearer, API key, Basic, OAuth 2.0 client credentials) and secrets, rate limits, health check, capabilities (parameters, path/query/header bindings, pagination, result mapping, limits, retries, caching, examples, dependent dropdowns) and the raw definition in YAML or JSON |
+| Testing | Run any capability against the real API with the unsaved working copy and secrets that are used once and never stored. See rows, a chart, typed fields, request count, retries, bytes and per-phase timings. Save a run as an example. **Explain** shows the planned request without sending it or needing secrets |
 | Lifecycle | Draft → validated → published (immutable, semantic versions, checksum) → deprecated / archived, with optimistic concurrency, duplicate, export/import and an audit trail |
-| Data sources | Generated configuration and query editors, version pinning with upgrade and rollback, template variables, dynamic dropdowns from lookup capabilities, alerting support, health checks (also from the Connections page), retries of transient failures and client-side rate limits |
+| Data sources | Generated configuration and query editors, version pinning with upgrade and rollback, template variables, dynamic and dependent dropdowns from lookup capabilities, a JSON query view, opt-in result caching, alerting support, health checks (also from the Connections page), retries of transient failures and client-side rate limits |
 | Safety | Read-only `GET` execution only; SSRF-safe network policy enforced at dial time; secrets never reach the browser, the definition, logs or expressions; strict size, row, request and time limits |
 | Operations | Prometheus metrics (`studio_*`), OpenTelemetry spans (`studio.*`), structured JSON logs, org-scoped registry storage |
 
@@ -98,9 +98,11 @@ See [docs/operations.md](docs/operations.md) for every setting and
 
 ## Project status
 
-This covers the P0 requirements and nearly all P1 requirements from the design. Not yet
-included: GraphQL and other protocols, interactive OAuth flows, write operations (by
-design), and multi-instance registry storage. See
+This covers the P0 and P1 requirements from the design (per-connection network policy
+stays operator-controlled by design) and several P2 ones: rediscovery, explain plans,
+caching, dependent dropdowns and the raw query view. Not yet included: GraphQL and other
+protocols, interactive OAuth flows, write operations (by design), and multi-instance
+registry storage. See
 [docs/requirements-traceability.md](docs/requirements-traceability.md).
 
 ## License

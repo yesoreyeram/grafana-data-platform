@@ -52,8 +52,8 @@ flowchart TB
 | Schema subset | `pkg/runtime/jsonschema` | The restricted JSON Schema used for settings and parameters: checking, coercion, defaults, validation |
 | JSONPath subset | `pkg/runtime/jsonpath` | `$`, `.name`, `['name']`, `[n]`, `[*]`, the only expression language for response mapping |
 | Network policy | `pkg/runtime/policy` | Scheme, host and address rules, enforced again at dial time (DNS rebinding safe) |
-| Executor | `pkg/runtime/execution` | Validates input, resolves bindings, builds requests, authenticates through providers (including OAuth 2.0 token caching), applies rate limits, retries transient failures, paginates, reads bounded responses, extracts and converts fields, classifies errors, emits metrics and spans |
-| Discovery | `pkg/runtime/openapi` | Converts OpenAPI 3.x into a draft connector with diagnostics; never fetches remote references |
+| Executor | `pkg/runtime/execution` | Dispatches to a protocol adapter (`http`), explains executions without sending them, caches results per data source when a capability sets `cacheTTL`, validates input, resolves bindings, builds requests, authenticates through providers (including OAuth 2.0 token caching), applies rate limits, retries transient failures, paginates, reads bounded responses, extracts and converts fields, classifies errors, emits metrics and spans |
+| Discovery | `pkg/runtime/discovery`, `pkg/runtime/openapi` | Provider interface and registry, and comparison of a connector with a rediscovered draft (breaking, warning, info). The OpenAPI provider converts OpenAPI 3.x into a draft connector with diagnostics and never fetches remote references |
 | Registry | `pkg/runtime/registry` | Org-scoped drafts, immutable versions, lifecycle, optimistic concurrency, audit events |
 | App backend | `pkg/app` | Resource API, role checks, audit logging, preview with transient secrets, OpenAPI download from approved URLs |
 | Data source backend | `pkg/datasource` | Loads the pinned snapshot (fail closed on checksum mismatch), runs queries in parallel (max 4), health checks, lookup options |
@@ -102,6 +102,9 @@ sequenceDiagram
   R->>R: validate input against inputSchema
   R->>R: resolve bindings (input.*, connection.*, context.timeRange.*)
   R->>R: check URL against network policy
+  opt policy.cacheTTL set and an identical result is cached
+    R-->>D: cached columns (stats.cached)
+  end
   opt OAuth 2.0 and no valid cached token
     R->>U: POST token endpoint (client credentials)
     U-->>R: access token (cached until shortly before expiry)
@@ -118,7 +121,8 @@ sequenceDiagram
 
 The same `Execute` call backs the editor's **Test** tab (with the unsaved definition and
 transient secrets), lookups for dynamic dropdowns, and health checks. Behavior in the
-editor therefore matches dashboards exactly.
+editor therefore matches dashboards exactly. Previews and health checks bypass the cache.
+`Explain` runs the same preparation and stops before the first request.
 
 ## Persistence
 

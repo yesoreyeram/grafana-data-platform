@@ -19,9 +19,9 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-005 | P1 | Done | List sorted by last change, with "updated … by …" |
 | FR-006 | P1 | Done | Connections page lists data sources with their connector and version |
 | FR-007 | P1 | Done | Validation status in the connector list; **Check health** on the Connections page runs each data source's health check |
-| FR-008 | P1 | Partial | Empty state with guided first steps; no tour |
+| FR-008 | P1 | Done | Empty state, and a dismissible getting-started checklist that follows progress (`GettingStarted.tsx`) |
 | FR-009 | P1 | Done | Registry is partitioned by organization (namespace → org) |
-| FR-010 | P2 | Deferred | |
+| FR-010 | P2 | Partial | Connector search also matches capability names and tags and lists the matching operations; queries and data products are not indexed |
 
 ## Connector definitions (FR-011 – FR-030)
 
@@ -61,8 +61,9 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-047 | P1 | Done | Administrator-approved URL prefixes (`discovery_allowed_urls`), [ADR 0010](adr/0010-import-openapi-from-approved-urls.md) |
 | FR-048, FR-049 | P1 | Done | `provenance` per capability: declared, inferred, adapter-defined, verified |
 | FR-050 | P1 | Done | All discovered metadata is editable |
-| FR-054 | P1 | Partial | Discovery is isolated in `pkg/runtime/openapi`; OpenAPI is the only provider and there is no provider interface yet |
-| FR-051 – FR-059 | P2 | Deferred | (other than FR-054) |
+| FR-051 – FR-053 | P2 | Done | **Overview → API changes** rediscovers from the document URL or a file; `discovery.Compare` matches capabilities by ID, then endpoint, and rates changes as breaking, warning or info; new operations can be added disabled ([ADR 0012](adr/0012-explain-cache-providers-and-rediscovery.md)) |
+| FR-054 | P1 | Done | `discovery.Provider` interface and registry (`pkg/runtime/discovery`); `GET /discovery/providers`, `POST /discovery/{provider}`; OpenAPI is the only provider |
+| FR-055 – FR-059 | P2 | Deferred | |
 | FR-060 | P3 | Deferred | |
 
 ## Capabilities (FR-061 – FR-080)
@@ -76,7 +77,8 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-075 | P1 | Done | `type: resource` capabilities and `x-options` lookups |
 | FR-077 | P1 | Done | `examples[]`: run from the Test tab, and a successful test can be saved as one |
 | FR-078 | P1 | Done | `deprecated` with message and replacement |
-| FR-076, FR-079, FR-080 | P2 | Deferred | |
+| FR-076 | P2 | Done | `x-options.parameters` passes sibling parameter values to the lookup (team → service in the deployments example) |
+| FR-079, FR-080 | P2 | Deferred | |
 
 ## Connections (FR-081 – FR-100)
 
@@ -117,7 +119,9 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-141 – FR-144 | P1 | Done | Descriptions, time range, template variables, dynamic dropdowns |
 | FR-148 | P1 | Done | Parameters unknown to a new capability are pruned with a notice |
 | FR-149 | P1 | Done | Deprecation warning with replacement |
-| FR-127 – FR-129, FR-145 – FR-147 | P2 | Deferred | |
+| FR-145 | P2 | Done | Dependent dropdowns reload when the parameters they depend on change (`lookupParameters`) |
+| FR-146 | P2 | Done | Query editor **JSON** mode edits the operation and parameters, validated before they apply |
+| FR-127 – FR-129, FR-147 | P2 | Deferred | |
 
 ## Runtime (FR-150 – FR-179)
 
@@ -129,15 +133,18 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-171 | P1 | Done | Transient failures retried with jittered backoff or `Retry-After`, within the deadline; `policy.retry` |
 | FR-172 | P1 | Done | `429` honors `Retry-After`; `connection.rateLimit` and per–data source token buckets |
 | FR-173 | P1 | Done | Page, offset and cursor pagination with bounds |
-| FR-175 | P1 | Partial | `protocol` field exists; `http` is the only adapter |
-| FR-176 | P1 | Done | Execution is deterministic for a given definition, input and time range |
-| FR-174, FR-177 – FR-179 | P2 | Deferred | |
+| FR-175 | P1 | Done | Protocol adapters (`execution/protocol.go`) provide execute and explain per protocol; `http` is the only adapter |
+| FR-176 | P1 | Done | Execution and its plan are deterministic for a given definition, input and time range |
+| FR-177 | P2 | Done | `policy.cacheTTL` (at most 5m): results cached per data source, keyed by connector version, capability, parameters, settings and a hash of the secrets; previews are never cached |
+| FR-178 | P2 | Done | Truncated results carry `truncated` in frame metadata and a notice |
+| FR-179 | P2 | Done | `Executor.Explain`, `POST /connectors/{id}/explain`, **Test → Explain**: request, redacted headers, limits and network policy verdict, without secrets or sending anything |
+| FR-174 | P2 | Deferred | Read-only `POST` would break the `GET`-only invariant ([ADR 0005](adr/0005-read-only-execution.md)) |
 
 ## Deferred, in summary
 
-* Protocols other than HTTP and discovery providers other than OpenAPI (FR-054 and FR-175
-  are partial: the seams exist only as package boundaries).
+* Protocols other than HTTP and discovery providers other than OpenAPI (GraphQL, MCP, SQL,
+  Prometheus): the provider and adapter interfaces exist, with one implementation each.
 * Per-connection network policies (FR-097): the policy stays operator-controlled.
 * A registry that supports several active Grafana instances
   ([ADR 0004](adr/0004-file-registry.md)).
-* All P2 and P3 items.
+* Search across saved queries and data products (FR-010), and the other P2 and P3 items marked Deferred.

@@ -186,6 +186,40 @@ func TestCheckHealth(t *testing.T) {
 	}
 }
 
+func TestCheckHealthIgnoresCache(t *testing.T) {
+	c := loadConnector(t, "order-management/connector.yaml")
+	cp, ok := c.Capability("listOrders")
+	if !ok {
+		t.Fatal("listOrders not found")
+	}
+	if cp.Policy == nil {
+		cp.Policy = &spec.Policy{ReadOnly: true}
+	}
+	cp.Policy.CacheTTL = "1m"
+	var hits int
+	api := mockapi.OrdersHandler(mockapi.Generate(anchor))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		api.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	ds := newInstance(t, c, srv.URL, instanceOpts{secrets: map[string]string{"apiToken": mockapi.OrdersToken}})
+	for range 2 {
+		if r := runQuery(t, ds, "listOrders", nil); r.Error != nil {
+			t.Fatal(r.Error)
+		}
+	}
+	if hits != 1 {
+		t.Fatalf("queries reached the API %d times, want 1 (cached)", hits)
+	}
+	if h, _ := ds.CheckHealth(context.Background(), &backend.CheckHealthRequest{}); h.Status != backend.HealthStatusOk {
+		t.Fatalf("health: %s", h.Message)
+	}
+	if hits != 2 {
+		t.Fatalf("the health check did not reach the API (hits %d)", hits)
+	}
+}
+
 type captureSender struct{ resp *backend.CallResourceResponse }
 
 func (c *captureSender) Send(r *backend.CallResourceResponse) error { c.resp = r; return nil }

@@ -160,7 +160,10 @@ func (d *Datasource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequ
 	if hc.Path != "" {
 		conn, capID = healthProbe(c, hc.Path), "__studio_health__"
 	}
-	res, err := d.executor.Execute(ctx, conn, d.cfg.conn, execution.Invocation{CapabilityID: capID})
+	// Health checks must reach the API, so they never use cached results.
+	live := d.cfg.conn
+	live.DisableCache = true
+	res, err := d.executor.Execute(ctx, conn, live, execution.Invocation{CapabilityID: capID})
 	if err != nil {
 		return healthError(execution.AsError(err)), nil
 	}
