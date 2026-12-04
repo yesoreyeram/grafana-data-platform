@@ -52,10 +52,10 @@ flowchart TB
 | Schema subset | `pkg/runtime/jsonschema` | The restricted JSON Schema used for settings and parameters: checking, coercion, defaults, validation |
 | JSONPath subset | `pkg/runtime/jsonpath` | `$`, `.name`, `['name']`, `[n]`, `[*]`, the only expression language for response mapping |
 | Network policy | `pkg/runtime/policy` | Scheme, host and address rules, enforced again at dial time (DNS rebinding safe) |
-| Executor | `pkg/runtime/execution` | Validates input, resolves bindings, builds requests, authenticates, paginates, reads bounded responses, extracts and converts fields, classifies errors, emits metrics and spans |
+| Executor | `pkg/runtime/execution` | Validates input, resolves bindings, builds requests, authenticates through providers (including OAuth 2.0 token caching), applies rate limits, retries transient failures, paginates, reads bounded responses, extracts and converts fields, classifies errors, emits metrics and spans |
 | Discovery | `pkg/runtime/openapi` | Converts OpenAPI 3.x into a draft connector with diagnostics; never fetches remote references |
 | Registry | `pkg/runtime/registry` | Org-scoped drafts, immutable versions, lifecycle, optimistic concurrency, audit events |
-| App backend | `pkg/app` | Resource API, role checks, audit logging, preview with transient secrets |
+| App backend | `pkg/app` | Resource API, role checks, audit logging, preview with transient secrets, OpenAPI download from approved URLs |
 | Data source backend | `pkg/datasource` | Loads the pinned snapshot (fail closed on checksum mismatch), runs queries in parallel (max 4), health checks, lookup options |
 | App UI | `src/pages` | SceneApp with drilldowns; management screens are React bodies in Scene pages; Explore is a full scene |
 | Data source UI | `src/datasource` | Config editor (version picker, import, upgrade, rollback), generated query editor, variable support |
@@ -102,9 +102,14 @@ sequenceDiagram
   R->>R: validate input against inputSchema
   R->>R: resolve bindings (input.*, connection.*, context.timeRange.*)
   R->>R: check URL against network policy
+  opt OAuth 2.0 and no valid cached token
+    R->>U: POST token endpoint (client credentials)
+    U-->>R: access token (cached until shortly before expiry)
+  end
   loop each page (bounded by maxPages, maxRequests)
+    R->>R: wait for the connection's rate limit
     R->>U: GET with auth header, timeout, size limit
-    U-->>R: JSON
+    U-->>R: JSON (transient failures retried within the deadline)
     R->>R: extract records (JSONPath), convert typed fields
   end
   R-->>D: columns, stats, notices

@@ -24,3 +24,13 @@ All notable changes to this project are documented here. The format follows
 * Prometheus metrics, OpenTelemetry spans and structured logs.
 * Demo environment: Grafana 13.3.2, mock APIs, provisioned data sources and dashboard.
 * Documentation, ADRs and requirements traceability.
+* OAuth 2.0 client credentials authentication with cached tokens, early refresh and
+  refresh after `401`; OpenAPI discovery maps client credentials flows.
+* Retries of connection errors and HTTP 429, 502, 503 and 504 with jittered backoff or
+  `Retry-After`, within the execution deadline (`policy.retry`).
+* Client-side rate limits per connection (`connection.rateLimit`), which data sources can
+  lower.
+* Import of OpenAPI documents from administrator-approved URL prefixes
+  (`discovery_allowed_urls`).
+* Capability examples on the Test tab, and saving a test run as an example.
+* Health checks for all data sources from the Connections page.

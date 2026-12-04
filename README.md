@@ -24,17 +24,17 @@ flowchart LR
 
 | Area | Capabilities |
 | --- | --- |
-| Discovery | OpenAPI 3.0/3.1 (JSON or YAML, pasted or uploaded, never fetched), bounded local `$ref` resolution, operation selection with reasons for anything unsupported, auth scheme mapping, inferred output fields, pagination hints, conventional health endpoint detection |
-| Authoring | Connector editor for metadata, connection settings, authentication and secrets, health check, capabilities (parameters, path/query/header bindings, pagination, result mapping, limits) and the raw definition in YAML or JSON |
-| Testing | Run any capability against the real API with the unsaved working copy and secrets that are used once and never stored. See rows, a chart, typed fields, request count, bytes and per-phase timings |
+| Discovery | OpenAPI 3.0/3.1 (JSON or YAML, pasted, uploaded or imported from administrator-approved URLs), bounded local `$ref` resolution, operation selection with reasons for anything unsupported, auth scheme mapping, inferred output fields, pagination hints, conventional health endpoint detection |
+| Authoring | Connector editor for metadata, connection settings, authentication (bearer, API key, Basic, OAuth 2.0 client credentials) and secrets, rate limits, health check, capabilities (parameters, path/query/header bindings, pagination, result mapping, limits, retries, examples) and the raw definition in YAML or JSON |
+| Testing | Run any capability against the real API with the unsaved working copy and secrets that are used once and never stored. See rows, a chart, typed fields, request count, retries, bytes and per-phase timings. Save a run as an example |
 | Lifecycle | Draft → validated → published (immutable, semantic versions, checksum) → deprecated / archived, with optimistic concurrency, duplicate, export/import and an audit trail |
-| Data sources | Generated configuration and query editors, version pinning with upgrade and rollback, template variables, dynamic dropdowns from lookup capabilities, alerting support, health checks |
+| Data sources | Generated configuration and query editors, version pinning with upgrade and rollback, template variables, dynamic dropdowns from lookup capabilities, alerting support, health checks (also from the Connections page), retries of transient failures and client-side rate limits |
 | Safety | Read-only `GET` execution only; SSRF-safe network policy enforced at dial time; secrets never reach the browser, the definition, logs or expressions; strict size, row, request and time limits |
 | Operations | Prometheus metrics (`studio_*`), OpenTelemetry spans (`studio.*`), structured JSON logs, org-scoped registry storage |
 
 Screens: **Connectors** (list and onboarding), **New connector** (OpenAPI / import /
 blank), the **connector editor** (Overview, Connection, Capabilities, Test, Definition,
-Publish), **Connections** (data sources using connectors, with upgrade hints),
+Publish), **Connections** (data sources using connectors, with upgrade hints and health checks),
 **Explore** (a Scenes page with data source variable, time picker and visualization) and
 **Activity** (audit log).
 
@@ -98,9 +98,9 @@ See [docs/operations.md](docs/operations.md) for every setting and
 
 ## Project status
 
-This is the hackathon P0 slice plus selected P1 items from the design. Not yet included:
-fetching OpenAPI documents from URLs, OAuth 2.0, GraphQL and other protocols, write
-operations (by design), and multi-instance registry storage. See
+This covers the P0 requirements and nearly all P1 requirements from the design. Not yet
+included: GraphQL and other protocols, interactive OAuth flows, write operations (by
+design), and multi-instance registry storage. See
 [docs/requirements-traceability.md](docs/requirements-traceability.md).
 
 ## License

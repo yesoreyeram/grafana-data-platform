@@ -7,7 +7,7 @@ The demo APIs run in Docker as `mockapi`:
 
 | API | Base URL (from Grafana) | Credential |
 | --- | --- | --- |
-| Order Management | `http://mockapi:8081` | Bearer token `orders-demo-token` |
+| Order Management | `http://mockapi:8081` | Bearer token `orders-demo-token`, or OAuth 2.0 client `orders-demo-client` / `orders-demo-secret` at `/oauth/token` |
 | Deployment Tracker | `http://mockapi:8082/v1` | `X-API-Key: deploy-demo-key` |
 
 Their data is deterministic and relative to the current time, so time series always have
@@ -25,6 +25,10 @@ recent points.
 
 Select operations and choose **Create draft**.
 
+The demo also approves the documents' URLs, so **Import from URL** with
+`http://mockapi:8082/openapi.json` discovers the deployment API the same way. Any other URL
+is refused.
+
 ## 2. Refine
 
 In the editor:
@@ -33,6 +37,10 @@ In the editor:
   query parameters, the JSONPath to the records and the typed fields.
 * **Connection**: authentication, secrets and the health check. Switch the health check
   to **Run a capability → List orders** so it verifies the token.
+* **Connection → Authentication**: optionally switch to **OAuth 2.0 client credentials**
+  with token URL `/oauth/token`. The Test tab then asks for the client ID and secret, and
+  the runtime fetches and caches tokens.
+* **Connection → Rate limit**: for example 5 requests per second.
 * **Definition**: the same connector as YAML. Edits here are validated before they apply.
 
 Save the draft. Diagnostics update as you type, and the header shows when the connector
@@ -45,7 +53,9 @@ is valid.
 * a wrong token, which fails with category `authentication`;
 * **Orders over time**, which switches to the chart and plots completed, failed and
   pending orders per hour for the selected time range;
-* **Request**, which shows the execution ID and the timing of each phase.
+* **Request**, which shows the execution ID and the timing of each phase;
+* **Save as example** after a successful run, then use the example button to fill the
+  parameters again.
 
 The token is used for the test only and never saved.
 
@@ -72,6 +82,11 @@ check.
 *Service* variable is filled by the deployment connector's `listServices` lookup
 capability, and the deployment panels filter by it.
 
-## 7. Audit
+## 7. Health
+
+**Connections → Check health** runs every data source's health check and marks each one
+healthy or failing, with the reason.
+
+## 8. Audit
 
 **Activity** lists who created, edited, published and deprecated what, and when.

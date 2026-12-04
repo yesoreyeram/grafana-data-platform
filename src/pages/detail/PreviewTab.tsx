@@ -296,6 +296,8 @@ export function PreviewResultView({
           {rows} row{rows === 1 ? '' : 's'} · {result.stats.requests} request{result.stats.requests === 1 ? '' : 's'} ·{' '}
           {formatBytes(result.stats.responseBytes)} · {formatDuration(result.stats.durationNs)}
           {result.stats.lastStatus ? ` · HTTP ${result.stats.lastStatus}` : ''}
+          {result.stats.retries ? ` · ${result.stats.retries} retr${result.stats.retries === 1 ? 'y' : 'ies'}` : ''}
+          {result.stats.throttledNs ? ` · waited ${formatDuration(result.stats.throttledNs)} for the rate limit` : ''}
         </Text>
       </Stack>
       {result.error && (

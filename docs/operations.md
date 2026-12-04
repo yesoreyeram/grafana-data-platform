@@ -23,7 +23,8 @@ Settings in a `[plugin.<id>]` section reach that plugin as `GF_PLUGIN_<KEY>`.
 | `allow_http` | both | `false` | Allow `http://` APIs. |
 | `allow_private_networks` | both | `false` | Allow every private, loopback and link-local address. |
 | `allowed_private_hosts` | both | *(empty)* | Comma-separated `host`, `host:port` or `*.suffix` entries that may resolve to private addresses. |
-| `log_level` | both | `info` | `debug` adds detail to plugin logs. |
+| `discovery_allowed_urls` | app | *(empty: off)* | Comma-separated URL prefixes from which OpenAPI documents may be imported, for example `https://specs.example.com/apis/`. A prefix ending in `/` covers everything below it; any other entry matches one URL exactly. The network policy still applies. |
+| `log_level` | both | `info` | `debug` adds detail to plugin logs, including retries. |
 
 The app runs **previews** and the data source runs **queries**, so configure the network
 settings for both. See [security.md](security.md).
@@ -65,7 +66,7 @@ configured).
 | `studio_response_bytes` | histogram | – |
 | `studio_rows_returned` | histogram | – |
 | `studio_policy_denials_total` | counter | `kind` (`network`, `validation`) |
-| `studio_execution_limit_exceeded_total` | counter | `limit` |
+| `studio_execution_limit_exceeded_total` | counter | `limit` (`rows`, `requests`, `response_bytes`, `total_response_bytes`, `rate`) |
 | `studio_active_executions` | gauge | – |
 | `studio_discovery_duration_seconds` | histogram | – |
 
@@ -74,7 +75,7 @@ Labels are bounded: connector IDs, URLs and parameters are never labels.
 ### Traces
 
 When Grafana tracing is enabled, the SDK propagates context to the plugins and the
-runtime emits spans `studio.execute` (`studio.connector`, `studio.connector_version`,
+runtime emits spans `studio.oauth2_token`, `studio.execute` (`studio.connector`, `studio.connector_version`,
 `studio.capability`, `studio.execution_id`, `studio.error_category` on failure),
 `studio.validate_input` and `studio.http_request` (host, status). URLs with query strings
 and parameter values are not recorded.
@@ -104,5 +105,8 @@ values and response bodies are never logged. The `executionId` also appears in t
 | Data source says *the connector snapshot does not match its checksum* | `jsonData.connector` was modified outside Data Studio. Select the version again in the data source settings. |
 | Drafts disappear after a restart | `registry_path` is not set for the app. |
 | *Save & test* passes but queries fail with `authentication` | The health check is a path probe that does not need credentials. Use a capability health check. |
+| `rate_limit` errors with *the connection's rate limit … does not allow another request* | Too many queries for the configured `requestsPerSecond`. Raise it (up to the connector's limit), or reduce panel refreshes. |
+| `authentication` errors mentioning *the token endpoint* | The OAuth client ID or secret is wrong, or the token URL is. The message includes the OAuth error code (for example `invalid_client`) when the server returns one. |
+| *importing from a URL is not enabled* | Set `discovery_allowed_urls` for the app. |
 | `resource_limit` errors | The API returned more than the size, row or request limits. Add filters or pagination size parameters, or raise the capability limits up to the maximums. |
 | Grafana shows *Plugin is unsigned* and does not load it | Add both IDs to `allow_loading_unsigned_plugins`. |

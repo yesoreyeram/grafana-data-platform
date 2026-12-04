@@ -21,3 +21,6 @@ rejects them, and the executor refuses them again before sending a request.
 * APIs that expose searches only through `POST` are not supported yet. A future record
   may allow explicitly approved, idempotent read-only `POST` operations.
 * This is an invariant for contributors (see `AGENTS.md`).
+* The OAuth 2.0 token request is the only `POST` the runtime sends. It exchanges client
+  credentials for an access token and has no effect on the upstream data
+  ([ADR 0011](0011-oauth2-retries-and-rate-limits.md)).

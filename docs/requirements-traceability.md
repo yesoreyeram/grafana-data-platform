@@ -18,7 +18,7 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-004 | P1 | Done | Search and status filter (`ConnectorsList.tsx`) |
 | FR-005 | P1 | Done | List sorted by last change, with "updated … by …" |
 | FR-006 | P1 | Done | Connections page lists data sources with their connector and version |
-| FR-007 | P1 | Partial | Validation status shown; health is checked per data source with **Save & test**, not shown in the list |
+| FR-007 | P1 | Done | Validation status in the connector list; **Check health** on the Connections page runs each data source's health check |
 | FR-008 | P1 | Partial | Empty state with guided first steps; no tour |
 | FR-009 | P1 | Done | Registry is partitioned by organization (namespace → org) |
 | FR-010 | P2 | Deferred | |
@@ -58,7 +58,7 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-044 | P0 | Done | Non-`GET` operations excluded with a reason ([ADR 0005](adr/0005-read-only-execution.md)) |
 | FR-045 | P0 | Done | Discovery never calls the API |
 | FR-046 | P0 | Done | Errors, warnings and notes with locations |
-| FR-047 | P1 | Deferred | [ADR 0009](adr/0009-no-remote-openapi-fetch.md) |
+| FR-047 | P1 | Done | Administrator-approved URL prefixes (`discovery_allowed_urls`), [ADR 0010](adr/0010-import-openapi-from-approved-urls.md) |
 | FR-048, FR-049 | P1 | Done | `provenance` per capability: declared, inferred, adapter-defined, verified |
 | FR-050 | P1 | Done | All discovered metadata is editable |
 | FR-054 | P1 | Partial | Discovery is isolated in `pkg/runtime/openapi`; OpenAPI is the only provider and there is no provider interface yet |
@@ -74,7 +74,7 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-073 | P0 | Done | `policy.timeout`, `maxRows`, `maxPages`, capped by runtime maximums |
 | FR-074 | P1 | Done | `presentation` per field: label, help text, placeholder, widget, group |
 | FR-075 | P1 | Done | `type: resource` capabilities and `x-options` lookups |
-| FR-077 | P1 | Partial | `examples[]` is stored and validated; the editor does not offer them yet |
+| FR-077 | P1 | Done | `examples[]`: run from the Test tab, and a successful test can be saved as one |
 | FR-078 | P1 | Done | `deprecated` with message and replacement |
 | FR-076, FR-079, FR-080 | P2 | Deferred | |
 
@@ -89,7 +89,7 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-092 | P1 | Done | Secrets can be reset and replaced in the settings |
 | FR-093, FR-094 | P1 | Done | Upgrade to a newer version; roll back to the previous snapshot |
 | FR-095 | P1 | Deferred | Grafana has no disabled state for data sources; remove permissions instead |
-| FR-096 | P1 | Done | Per–data source timeout and row limits that only tighten |
+| FR-096 | P1 | Done | Per–data source timeout, row and rate limits that only tighten |
 | FR-097 | P1 | Partial | Network policy is per plugin (operator settings), not per connection |
 | FR-098 | P1 | Done | Standard provisioning, `cmd/genprovisioning` |
 | FR-099, FR-100 | P2 | Deferred | |
@@ -102,9 +102,9 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-104 | P1 | Done | `basic` |
 | FR-105 | P1 | Done | API key header name, validated against forbidden headers |
 | FR-108 | P0 | Done | Secrets referenced by name, stored in `secureJsonData` |
-| FR-109 | P1 | Partial | Auth is applied in one place in the executor; not a plugin interface |
+| FR-109 | P1 | Done | Each method is a provider behind the `Authenticator` interface (`pkg/runtime/execution/auth.go`) |
 | FR-110 | P0 | Done | `authentication` and `authorization` error categories |
-| FR-106, FR-107 | P1 | Deferred | OAuth 2.0 client credentials and refresh |
+| FR-106, FR-107 | P1 | Done | `oauth2ClientCredentials` with cached tokens, early refresh and refresh after `401` ([ADR 0011](adr/0011-oauth2-retries-and-rate-limits.md)) |
 | FR-111 – FR-115 | P2 | Deferred | |
 
 ## Generated editors (FR-116 – FR-149)
@@ -126,8 +126,8 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 | FR-150 – FR-167 | P0 | Done | `pkg/runtime/execution`: resolution, validation, defaults, secrets, request building, HTTPS `GET`, escaped paths, query serialization, approved headers, deadlines, cancellation, size and row limits, error classification |
 | FR-168, FR-169 | P1 | Done | Independent targets, at most 4 in parallel |
 | FR-170 | P1 | Done | Shared transport per executor |
-| FR-171 | P1 | Deferred | No automatic retries; dashboards refresh instead |
-| FR-172 | P1 | Partial | `429` is classified as `rate_limit` with `Retry-After`; no client-side throttling |
+| FR-171 | P1 | Done | Transient failures retried with jittered backoff or `Retry-After`, within the deadline; `policy.retry` |
+| FR-172 | P1 | Done | `429` honors `Retry-After`; `connection.rateLimit` and per–data source token buckets |
 | FR-173 | P1 | Done | Page, offset and cursor pagination with bounds |
 | FR-175 | P1 | Partial | `protocol` field exists; `http` is the only adapter |
 | FR-176 | P1 | Done | Execution is deterministic for a given definition, input and time range |
@@ -135,8 +135,9 @@ Status: **Done**, **Partial** (the note says what is missing) or **Deferred**.
 
 ## Deferred, in summary
 
-* Importing OpenAPI from URLs, OAuth 2.0, protocols other than HTTP, retries and
-  client-side rate limiting.
+* Protocols other than HTTP and discovery providers other than OpenAPI (FR-054 and FR-175
+  are partial: the seams exist only as package boundaries).
+* Per-connection network policies (FR-097): the policy stays operator-controlled.
 * A registry that supports several active Grafana instances
   ([ADR 0004](adr/0004-file-registry.md)).
 * All P2 and P3 items.

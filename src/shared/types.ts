@@ -257,6 +257,8 @@ export interface PreviewResult {
     rows: number;
     durationNs: number;
     lastStatus?: number;
+    retries?: number;
+    throttledNs?: number;
     phases: Array<{ name: string; durationNs: number }>;
   };
 }

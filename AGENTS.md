@@ -30,13 +30,13 @@ binaries (`docker compose -f deploy/docker-compose.yaml restart grafana`).
 ## Invariants: do not break these
 
 1. **Read-only.** Only `GET` is executable and `policy.readOnly` must be true. Never add
-   write methods, even behind flags.
+   write methods, even behind flags. The OAuth token request is the only `POST`.
 2. **The Go runtime is authoritative.** Validate on the server; the frontend mirror is
    only for feedback.
 3. **Secrets** are referenced by name, stored only in `secureJsonData`, never returned
    to the browser, never reachable from binding expressions, never logged.
 4. **Network policy** runs at dial time (`policy.Network.DialContext`). Do not add HTTP
-   clients that bypass `execution.Executor`.
+   clients that bypass `execution.Executor` (or, for document import, `pkg/app/fetch.go`).
 5. **No connector-specific code.** Express API behaviors as spec features.
 6. **Published versions are immutable**; data sources embed snapshots with checksums and
    fail closed on mismatch.
@@ -48,6 +48,7 @@ binaries (`docker compose -f deploy/docker-compose.yaml restart grafana`).
 | Change | Files |
 | --- | --- |
 | New spec field | `pkg/runtime/spec` (type, normalize, validate), `pkg/runtime/execution`, `src/shared/types.ts`, editor tab in `src/pages/detail`, `schemas/connector.schema.json`, docs, tests |
+| New authentication method | Provider in `pkg/runtime/execution/auth.go`, fields and validation in `pkg/runtime/spec`, editor in `ConnectionTab.tsx`, schema, docs, tests |
 | New API endpoint | `pkg/app/app.go` route with the right role, `src/api/client.ts`, test in `pkg/app/app_test.go` |
 | New page | `src/pages`, registered in `src/pages/App.tsx` (and `src/plugin.json` includes for navigation) |
 | Example connector | `examples/<name>/{openapi,connector}.yaml`, `examples/embed.go`, mock handler in `pkg/mockapi`, then `make provisioning` |

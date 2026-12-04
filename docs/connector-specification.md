@@ -74,9 +74,17 @@ Complete examples: [`examples/order-management`](../examples/order-management) a
 * `authentication` refers to secrets by name only:
   * `bearer` uses `credentialRef`, with an optional `prefix` (default `Bearer`);
   * `apiKey` uses `credentialRef` and a `header`;
-  * `basic` uses `usernameRef` and `passwordRef`.
+  * `basic` uses `usernameRef` and `passwordRef`;
+  * `oauth2ClientCredentials` obtains access tokens with the OAuth 2.0 client credentials
+    grant: `tokenURL` (an absolute URL, or a path such as `/oauth/token` relative to the
+    base URL), `clientIdRef`, `clientSecretRef`, optional `scopes` and `audience`, and
+    `clientAuthentication` (`basic`, the default, or `body`). Tokens are cached per client
+    and refreshed shortly before they expire, or once after the API answers `401`.
 * Secret names match `^[A-Za-z_][A-Za-z0-9_]{0,63}$`. Values live only in the data
   source's encrypted `secureJsonData`.
+* `rateLimit: {requestsPerSecond, burst}` is a client-side limit for each configured
+  connection (data source). Requests wait for capacity; one that could not be sent before
+  the deadline fails with `rate_limit`. A data source can set a lower rate.
 * `healthCheck` runs a capability with its defaults, or sends a `GET` to a path. A
   capability check also verifies credentials; a path check only verifies them if that
   endpoint requires authentication.
@@ -98,6 +106,8 @@ Complete examples: [`examples/order-management`](../examples/order-management) a
 | `output.format` | `timeseries` requires a time field; rows are sorted by it |
 | `deprecated` | `{message, replacement}`: shown in the query editor |
 | `disabled` | Kept in the definition but not offered or executable |
+| `policy.retry.maxRetries` | 0–3 (default 2). Connection errors and HTTP 429, 502, 503 and 504 are retried with jittered exponential backoff, or after `Retry-After` when it is at most 30 s. Retries never extend the deadline |
+| `examples` | `{name, parameters}` pairs, offered on the editor's Test tab |
 
 ### Limits
 
@@ -107,10 +117,12 @@ Complete examples: [`examples/order-management`](../examples/order-management) a
 | Rows | 10,000 | 100,000 |
 | Response size (each response) | 5 MiB | 20 MiB |
 | Requests per execution (pagination) | 10 | 50 |
+| Retries per request | 2 | 3 |
+| Rate limit | none | 1,000 requests/s, burst 100 |
 | Capabilities / fields per output | – | 500 / 500 |
 | Specification size | – | 5 MiB |
 
-Data sources may tighten the timeout and row limits. They cannot loosen them.
+Data sources may tighten the timeout, row and rate limits. They cannot loosen them.
 
 ## Type conversion
 

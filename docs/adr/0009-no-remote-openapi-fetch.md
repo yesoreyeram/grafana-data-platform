@@ -1,6 +1,6 @@
 # 0009. OpenAPI documents are pasted or uploaded, not fetched
 
-* Status: Accepted
+* Status: Superseded by [ADR 0010](0010-import-openapi-from-approved-urls.md)
 * Date: 2026-12-04
 
 ## Context
