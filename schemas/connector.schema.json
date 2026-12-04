@@ -351,6 +351,13 @@
             },
             "labelField": {
               "type": "string"
+            },
+            "parameters": {
+              "type": "object",
+              "description": "Lookup parameter name \u2192 sibling parameter whose value it takes (dependent dropdowns).",
+              "additionalProperties": {
+                "type": "string"
+              }
             }
           }
         }
@@ -620,6 +627,10 @@
                   "maximum": 3
                 }
               }
+            },
+            "cacheTTL": {
+              "type": "string",
+              "description": "Cache results per data source for this long (Go duration, at most 5m)."
             }
           }
         },

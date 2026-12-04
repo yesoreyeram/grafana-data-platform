@@ -333,6 +333,8 @@ datasources:
                   from: input.result
                 service:
                   from: input.service
+                team:
+                  from: input.team
             id: listDeployments
             inputSchema:
               properties:
@@ -351,12 +353,23 @@ datasources:
                   title: Result
                   type: string
                 service:
+                  description: Lists the selected team's services when a team is chosen.
                   title: Service
                   type: string
                   x-options:
                     capability: listServices
                     labelField: name
+                    parameters:
+                      team: team
                     valueField: name
+                team:
+                  enum:
+                    - discovery
+                    - ml
+                    - payments
+                    - platform
+                  title: Team
+                  type: string
               type: object
             name: List deployments
             output:
@@ -502,7 +515,7 @@ datasources:
             - engineering
             - deployments
           version: 1.0.0
-      connectorChecksum: sha256:f07bae0b18a0775c2237debca90354101903f5c3a5850c451db1ab8e8d62955d
+      connectorChecksum: sha256:4c83b28f32446b35a7de945e8b3bf6a46c3463bcc46d4695743961c04c0d4240
     name: Deployments (demo)
     secureJsonData:
       apiKey: $DEPLOYMENTS_API_KEY

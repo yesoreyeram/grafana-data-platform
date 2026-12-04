@@ -211,6 +211,18 @@ func TestOptionsLookup(t *testing.T) {
 	if err := json.Unmarshal(ok.Body, &opts); err != nil || len(opts) == 0 {
 		t.Fatalf("options %v %s", err, ok.Body)
 	}
+	// Dependent lookups: the team narrows the services.
+	payments := call(`{"capability":"listServices","valueField":"name","labelField":"name","parameters":{"team":"payments"}}`)
+	var filtered []Option
+	if err := json.Unmarshal(payments.Body, &filtered); err != nil || len(filtered) == 0 || len(filtered) >= len(opts) {
+		t.Fatalf("filtered options %v %s", err, payments.Body)
+	}
+	// Parameters no declaration maps are ignored.
+	other := call(`{"capability":"listServices","valueField":"name","labelField":"name","parameters":{"unknown":"x"}}`)
+	var unfiltered []Option
+	if err := json.Unmarshal(other.Body, &unfiltered); err != nil || len(unfiltered) != len(opts) {
+		t.Fatalf("unfiltered options %v %s", err, other.Body)
+	}
 	// Capabilities not declared as an options source cannot be called this way.
 	denied := call(`{"capability":"listIncidents","valueField":"id"}`)
 	if denied.Status != http.StatusBadRequest || !strings.Contains(string(denied.Body), "authorization") {

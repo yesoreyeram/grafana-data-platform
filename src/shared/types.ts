@@ -9,6 +9,8 @@ export interface OptionsSource {
   capability: string;
   valueField: string;
   labelField?: string;
+  /** Lookup parameter name → name of a sibling parameter whose value it takes. */
+  parameters?: Record<string, string>;
 }
 
 export interface JSONSchema {

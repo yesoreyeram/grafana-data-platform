@@ -6,7 +6,23 @@ import { Combobox, ComboboxOption, Field, Input, MultiCombobox, Switch, TagsInpu
 import { orderedProperties, validateValue, Values, Errors } from './schema';
 import { FieldPresentation, JSONSchema, OptionsSource } from './types';
 
-export type OptionsLoader = (source: OptionsSource) => Promise<Array<ComboboxOption<string>>>;
+/** Loads dropdown options; `values` are the form's current values, for dependent lookups. */
+export type OptionsLoader = (
+  source: OptionsSource,
+  values: Record<string, unknown>
+) => Promise<Array<ComboboxOption<string>>>;
+
+/** Builds a dependent lookup's parameters from the sibling values it maps. */
+export function lookupParameters(source: OptionsSource, values: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [param, sibling] of Object.entries(source.parameters ?? {})) {
+    const v = values[sibling];
+    if (v !== undefined && v !== null && v !== '') {
+      out[param] = v;
+    }
+  }
+  return out;
+}
 
 export interface SchemaFormProps {
   schema?: JSONSchema;
@@ -94,7 +110,7 @@ export function SchemaForm(props: SchemaFormProps) {
               required={required}
               onChange={(v, commit) => set(name, v, commit)}
               onBlur={() => onCommit?.(values)}
-              loadOptions={loadOptions}
+              loadOptions={loadOptions && ((source) => loadOptions(source, values))}
             />
           </Field>
         );
@@ -114,7 +130,7 @@ interface ControlProps {
   required: boolean;
   onChange: (v: unknown, commit?: boolean) => void;
   onBlur: () => void;
-  loadOptions?: OptionsLoader;
+  loadOptions?: (source: OptionsSource) => Promise<Array<ComboboxOption<string>>>;
 }
 
 function Control({

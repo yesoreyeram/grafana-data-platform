@@ -123,7 +123,7 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
           values={params}
           errors={errors}
           inline
-          loadOptions={(source) => datasource.loadOptions(source)}
+          loadOptions={(source, values) => datasource.loadOptions(source, values)}
           onChange={(parameters) => onChange({ ...query, parameters })}
           onCommit={(parameters) => run({ ...query, parameters })}
         />

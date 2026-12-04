@@ -2,6 +2,7 @@ import { CoreApp, DataSourceInstanceSettings, ScopedVars } from '@grafana/data';
 import { DataSourceWithBackend, getTemplateSrv } from '@grafana/runtime';
 import { ComboboxOption } from '@grafana/ui';
 
+import { lookupParameters } from '../shared/SchemaForm';
 import { Capability, Connector, OptionsSource } from '../shared/types';
 import { StudioOptions, StudioQuery } from './types';
 import { StudioVariableSupport } from './variables';
@@ -67,8 +68,15 @@ export class DataSource extends DataSourceWithBackend<StudioQuery, StudioOptions
   }
 
   /** Loads dynamic dropdown values through the backend lookup endpoint. */
-  async loadOptions(source: OptionsSource): Promise<Array<ComboboxOption<string>>> {
-    const res = await this.postResource<Array<{ value: string; label: string }>>('options', source);
+  async loadOptions(
+    source: OptionsSource,
+    values: Record<string, unknown> = {}
+  ): Promise<Array<ComboboxOption<string>>> {
+    const srv = getTemplateSrv();
+    const parameters = Object.fromEntries(
+      Object.entries(lookupParameters(source, values)).map(([k, v]) => [k, typeof v === 'string' ? srv.replace(v) : v])
+    );
+    const res = await this.postResource<Array<{ value: string; label: string }>>('options', { ...source, parameters });
     return res.map((o) => ({ value: o.value, label: o.label }));
   }
 }

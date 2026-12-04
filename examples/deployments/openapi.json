@@ -32,6 +32,7 @@
         "operationId": "list_deployments",
         "summary": "List deployments",
         "parameters": [
+          { "name": "team", "in": "query", "schema": { "type": "string", "enum": ["discovery", "ml", "payments", "platform"] } },
           { "name": "service", "in": "query", "schema": { "type": "string" } },
           { "name": "environment", "in": "query", "schema": { "type": "string", "enum": ["production", "staging", "development"] } },
           { "name": "result", "in": "query", "schema": { "type": "string", "enum": ["succeeded", "failed", "rolled_back"] } },

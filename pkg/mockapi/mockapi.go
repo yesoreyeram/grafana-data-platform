@@ -374,6 +374,9 @@ func DeploymentsHandler(d *Data) http.Handler {
 			if s := q.Get("service"); s != "" && dep.Service.Name != s {
 				continue
 			}
+			if s := q.Get("team"); s != "" && dep.Service.Team != s {
+				continue
+			}
 			if s := q.Get("environment"); s != "" && dep.Environment != s {
 				continue
 			}

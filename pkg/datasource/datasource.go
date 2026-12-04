@@ -255,10 +255,18 @@ func (d *Datasource) CallResource(ctx context.Context, req *backend.CallResource
 // x-options declaration may be used, and they go through the same runtime
 // and policies as ordinary queries.
 func (d *Datasource) options(ctx context.Context, or OptionsRequest) ([]Option, error) {
-	if !d.isLookup(or) {
+	allowed, ok := d.lookupParameters(or)
+	if !ok {
 		return nil, &execution.Error{Category: execution.CategoryAuthorization, Message: "the capability is not declared as an options source"}
 	}
-	res, err := d.executor.Execute(ctx, d.cfg.connector, d.cfg.conn, execution.Invocation{CapabilityID: or.Capability, Parameters: or.Parameters})
+	// Only parameters that some x-options declaration maps are passed on.
+	params := map[string]any{}
+	for k, v := range or.Parameters {
+		if allowed[k] && v != nil && v != "" {
+			params[k] = v
+		}
+	}
+	res, err := d.executor.Execute(ctx, d.cfg.connector, d.cfg.conn, execution.Invocation{CapabilityID: or.Capability, Parameters: params})
 	if err != nil {
 		return nil, err
 	}
@@ -295,13 +303,20 @@ func (d *Datasource) options(ctx context.Context, or OptionsRequest) ([]Option, 
 	return out, nil
 }
 
-func (d *Datasource) isLookup(or OptionsRequest) bool {
+// lookupParameters reports whether the request matches an x-options
+// declaration and returns the lookup parameters those declarations map.
+func (d *Datasource) lookupParameters(or OptionsRequest) (map[string]bool, bool) {
+	allowed := map[string]bool{}
+	found := false
 	for _, cp := range d.cfg.connector.Capabilities {
 		for _, p := range cp.InputSchema.Properties {
 			if o := p.Options; o != nil && o.Capability == or.Capability && o.ValueField == or.ValueField && (or.LabelField == "" || or.LabelField == o.LabelField) {
-				return true
+				found = true
+				for k := range o.Parameters {
+					allowed[k] = true
+				}
 			}
 		}
 	}
-	return false
+	return allowed, found
 }

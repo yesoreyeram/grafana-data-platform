@@ -465,6 +465,16 @@ func (v *validator) capability(c *Connector, cp *Capability, path string) {
 				v.errorf(path+".inputSchema."+name+".x-options", "unknown capability %q", o.Capability)
 			} else if lc.ID == cp.ID {
 				v.errorf(path+".inputSchema."+name+".x-options", "a capability cannot look up its own options")
+			} else {
+				for k, sibling := range o.Parameters {
+					op := path + ".inputSchema." + name + ".x-options.parameters." + k
+					if lc.InputSchema == nil || lc.InputSchema.Properties[k] == nil {
+						v.errorf(op, "%q is not a parameter of %q", k, lc.ID)
+					}
+					if sibling == name || cp.InputSchema.Properties[sibling] == nil {
+						v.errorf(op, "%q must name another parameter of this capability", sibling)
+					}
+				}
 			}
 		}
 	}

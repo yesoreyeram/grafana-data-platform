@@ -59,6 +59,11 @@ type OptionsSource struct {
 	Capability string `json:"capability"`
 	ValueField string `json:"valueField"`
 	LabelField string `json:"labelField,omitempty"`
+	// Parameters fills the lookup's inputs from sibling parameters: keys are
+	// the lookup capability's parameter names, values are names of
+	// properties in the same schema. This makes dropdowns depend on other
+	// fields, for example services filtered by the selected team.
+	Parameters map[string]string `json:"parameters,omitempty"`
 }
 
 // Issue is a single validation problem located by a dotted path.

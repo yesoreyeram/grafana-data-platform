@@ -66,10 +66,15 @@ capabilities:
     inputSchema:
       type: object
       properties:
+        team:
+          type: string
+          title: Team
+          enum: [discovery, ml, payments, platform]
         service:
           type: string
           title: Service
-          x-options: { capability: listServices, valueField: name, labelField: name }
+          description: Lists the selected team's services when a team is chosen.
+          x-options: { capability: listServices, valueField: name, labelField: name, parameters: { team: team } }
         environment:
           type: string
           title: Environment
@@ -83,6 +88,7 @@ capabilities:
       method: GET
       path: /deployments
       queryParameters:
+        team: { from: input.team }
         service: { from: input.service }
         environment: { from: input.environment }
         result: { from: input.result }

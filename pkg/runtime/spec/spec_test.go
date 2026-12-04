@@ -184,3 +184,17 @@ func TestCacheTTLValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDependentLookupValidation(t *testing.T) {
+	c := load(t, "deployments/connector.yaml")
+	cp, _ := c.Capability("listDeployments")
+	opts := cp.InputSchema.Properties["service"].Options
+	opts.Parameters = map[string]string{"team": "nope"}
+	if err := spec.Validate(c).Err(); err == nil || !strings.Contains(err.Error(), "another parameter") {
+		t.Fatalf("expected a sibling error, got %v", err)
+	}
+	opts.Parameters = map[string]string{"region": "team"}
+	if err := spec.Validate(c).Err(); err == nil || !strings.Contains(err.Error(), "is not a parameter of") {
+		t.Fatalf("expected a lookup parameter error, got %v", err)
+	}
+}

@@ -22,7 +22,7 @@ import { api } from '../../api/client';
 import { DiagnosticsList } from '../../shared/Diagnostics';
 import { formatBytes, formatDuration } from '../../shared/documents';
 import { panelData, previewToFrame } from '../../shared/frames';
-import { SchemaForm } from '../../shared/SchemaForm';
+import { lookupParameters, SchemaForm } from '../../shared/SchemaForm';
 import { validateObject, withDefaults } from '../../shared/schema';
 import { Connector, PreviewResult, OptionsSource } from '../../shared/types';
 import { useWidth } from '../../shared/useWidth';
@@ -122,17 +122,17 @@ export function PreviewTab() {
   };
 
   // Lookups for x-options run through preview too, with the same test inputs.
-  const loadOptions = async (source: OptionsSource) => {
+  const loadOptions = async (source: OptionsSource, values: Record<string, unknown>) => {
     const res = await api.preview(detail.id, {
       definition: draft,
       capabilityId: source.capability,
-      parameters: {},
+      parameters: lookupParameters(source, values),
       config: inputs.config,
       secrets: inputs.secrets,
     });
-    const values = res.columns.find((c) => c.name === source.valueField)?.values ?? [];
-    const labels = res.columns.find((c) => c.name === (source.labelField ?? source.valueField))?.values ?? values;
-    return values.map((v, i) => ({ value: String(v), label: String(labels[i] ?? v) }));
+    const options = res.columns.find((c) => c.name === source.valueField)?.values ?? [];
+    const labels = res.columns.find((c) => c.name === (source.labelField ?? source.valueField))?.values ?? options;
+    return options.map((v, i) => ({ value: String(v), label: String(labels[i] ?? v) }));
   };
 
   return (
