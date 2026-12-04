@@ -24,9 +24,10 @@ import { formatBytes, formatDuration } from '../../shared/documents';
 import { panelData, previewToFrame } from '../../shared/frames';
 import { lookupParameters, SchemaForm } from '../../shared/SchemaForm';
 import { validateObject, withDefaults } from '../../shared/schema';
-import { Connector, PreviewResult, OptionsSource } from '../../shared/types';
+import { Connector, ExplainResult, PreviewResult, OptionsSource } from '../../shared/types';
 import { useWidth } from '../../shared/useWidth';
 import { useEditor } from './context';
+import { PlanView } from './PlanView';
 
 interface TestInputs {
   config: Record<string, unknown>;
@@ -56,6 +57,7 @@ export function PreviewTab() {
   const [inputs, setInputsState] = useState<TestInputs>(() => initialInputs(draft));
   const [range, setRange] = useState<TimeRange>(getDefaultTimeRange());
   const [result, setResult] = useState<PreviewResult>();
+  const [explained, setExplained] = useState<ExplainResult>();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string>();
   const [view, setView] = useState<'table' | 'chart' | 'schema' | 'stats'>('table');
@@ -73,11 +75,38 @@ export function PreviewTab() {
   const configErrors = validateObject(draft.connection.configuration, inputs.config);
   const paramErrors = cap ? validateObject(cap.inputSchema, params) : {};
   const missingSecrets = (draft.connection.secrets ?? []).filter((s) => s.required && !inputs.secrets[s.name]);
-  const ready =
-    cap &&
-    Object.keys(configErrors).length === 0 &&
-    Object.keys(paramErrors).length === 0 &&
-    missingSecrets.length === 0;
+  const explainable = cap && Object.keys(configErrors).length === 0 && Object.keys(paramErrors).length === 0;
+  const ready = explainable && missingSecrets.length === 0;
+
+  const timeRange = () => {
+    const from = dateMath.toDateTime(range.raw.from, { roundUp: false }) ?? range.from;
+    const to = dateMath.toDateTime(range.raw.to, { roundUp: true }) ?? range.to;
+    return { from: from.toISOString(), to: to.toISOString() };
+  };
+
+  const explain = async () => {
+    if (!cap) {
+      return;
+    }
+    setRunning(true);
+    setError(undefined);
+    setResult(undefined);
+    try {
+      setExplained(
+        await api.explain(detail.id, {
+          definition: draft,
+          capabilityId: cap.id,
+          parameters: params,
+          config: inputs.config,
+          timeRange: timeRange(),
+        })
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRunning(false);
+    }
+  };
 
   const run = async () => {
     if (!cap) {
@@ -85,16 +114,15 @@ export function PreviewTab() {
     }
     setRunning(true);
     setError(undefined);
+    setExplained(undefined);
     try {
-      const from = dateMath.toDateTime(range.raw.from, { roundUp: false }) ?? range.from;
-      const to = dateMath.toDateTime(range.raw.to, { roundUp: true }) ?? range.to;
       const res = await api.preview(detail.id, {
         definition: draft,
         capabilityId: cap.id,
         parameters: params,
         config: inputs.config,
         secrets: inputs.secrets,
-        timeRange: { from: from.toISOString(), to: to.toISOString() },
+        timeRange: timeRange(),
       });
       setResult(res);
       if (cap.output.format === 'timeseries' && res.ok && view === 'table') {
@@ -176,6 +204,7 @@ export function PreviewTab() {
               onChange={(o) => {
                 setInputs({ capability: o.value });
                 setResult(undefined);
+                setExplained(undefined);
               }}
             />
           </Field>
@@ -217,6 +246,15 @@ export function PreviewTab() {
             <Button icon={running ? 'spinner' : 'play'} disabled={!ready || running} onClick={run}>
               Run test
             </Button>
+            <Button
+              variant="secondary"
+              icon="sitemap"
+              disabled={!explainable || running}
+              tooltip="Show the request that would be sent, without sending it. Secrets are not needed."
+              onClick={explain}
+            >
+              Explain
+            </Button>
             {cap && canEdit && result?.ok && (
               <>
                 <Input
@@ -251,7 +289,16 @@ export function PreviewTab() {
             {error}
           </Alert>
         )}
-        {!result && !error && (
+        {explained?.error && (
+          <Alert severity="error" title={explained.error.message}>
+            {explained.error.details?.map((d) => (
+              <div key={d}>{d}</div>
+            ))}
+            <Text color="secondary">Category: {explained.error.category}</Text>
+          </Alert>
+        )}
+        {explained?.plan && <PlanView plan={explained.plan} />}
+        {!result && !explained && !error && (
           <Text color="secondary" italic>
             Run a capability to see the rows, field types and request details. Unsaved changes are included.
           </Text>
@@ -298,6 +345,7 @@ export function PreviewResultView({
           {result.stats.lastStatus ? ` · HTTP ${result.stats.lastStatus}` : ''}
           {result.stats.retries ? ` · ${result.stats.retries} retr${result.stats.retries === 1 ? 'y' : 'ies'}` : ''}
           {result.stats.throttledNs ? ` · waited ${formatDuration(result.stats.throttledNs)} for the rate limit` : ''}
+          {result.stats.cached ? ' · from cache' : ''}
         </Text>
       </Stack>
       {result.error && (

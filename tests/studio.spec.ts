@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { expect, Page, test } from '@playwright/test';
 
 const APP = '/a/yesoreyeram-datastudio-app';
@@ -57,6 +58,32 @@ test.describe.serial('connector lifecycle', () => {
     await expect(page.getByText(/\d+ rows? · 1 request/)).toBeVisible();
   });
 
+  test('explain a capability without sending it', async ({ page }) => {
+    await page.goto(`${APP}/connectors/${connectorId}?tab=preview`);
+    await page.getByRole('button', { name: 'Explain' }).click();
+    const plan = page.getByRole('table', { name: 'Execution plan' });
+    await expect(plan.getByText(/^GET http:\/\/mockapi:8081\//)).toBeVisible();
+    await expect(plan.getByText(/\[credential\]/)).toBeVisible();
+    await expect(page.getByText('Allowed by the network policy')).toBeVisible();
+  });
+
+  test('compare the connector with its API document', async ({ page }) => {
+    await page.goto(`${APP}/connectors/${connectorId}`);
+    await page
+      .locator('input[type="file"]')
+      .last()
+      .setInputFiles(path.join(__dirname, '..', 'examples', 'order-management', 'openapi.yaml'));
+    await expect(page.getByText('The document matches this connector.')).toBeVisible();
+  });
+
+  test('search finds connectors by operation name', async ({ page }) => {
+    await page.goto(`${APP}/connectors`);
+    await page.getByPlaceholder('Search connectors, operations or tags').fill('Orders over time');
+    const list = page.getByRole('list', { name: 'Connectors' });
+    await expect(list.getByText(connectorName)).toBeVisible();
+    await expect(list.getByText(/Matching operations: Orders over time/).first()).toBeVisible();
+  });
+
   test('publish an immutable version', async ({ page }) => {
     await page.goto(`${APP}/connectors/${connectorId}?tab=publish`);
     await expect(page.getByRole('list', { name: 'Publish checklist' })).toBeVisible();
@@ -84,6 +111,9 @@ test.describe.serial('connector lifecycle', () => {
     await page.getByRole('option', { name: connectorName }).click();
     await expect(page.getByRole('combobox', { name: 'Operation' })).toBeVisible();
     await expect(page.getByText('CUST-001')).toBeVisible();
+
+    await page.getByRole('radio', { name: 'JSON' }).click();
+    await expect(page.getByLabel(/Query JSON/)).toHaveValue(/"operation": "listCustomers"/);
   });
 
   test('save test parameters as an example and run it again', async ({ page }) => {

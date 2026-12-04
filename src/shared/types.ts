@@ -136,6 +136,8 @@ export interface Capability {
     maxResponseBytes?: number;
     maxRequests?: number;
     retry?: { maxRetries: number };
+    /** Go duration, at most 5m. Results are cached per data source. */
+    cacheTTL?: string;
   };
   examples?: Array<{ name: string; parameters?: Record<string, unknown> }>;
 }
@@ -182,6 +184,8 @@ export interface ConnectorSummary {
   latestVersion?: string;
   versions: string[];
   capabilities: number;
+  /** Enabled capabilities, for search. */
+  capabilityIndex?: Array<{ id: string; name: string; tags?: string[] }>;
   auth: AuthType;
   draftRevision: number;
   valid: boolean;
@@ -261,8 +265,54 @@ export interface PreviewResult {
     lastStatus?: number;
     retries?: number;
     throttledNs?: number;
+    cached?: boolean;
     phases: Array<{ name: string; durationNs: number }>;
   };
+}
+
+/** What an execution would do, without sending it (FR-176, FR-179). */
+export interface ExecutionPlan {
+  connectorId: string;
+  connectorVersion?: string;
+  capabilityId: string;
+  protocol: string;
+  method: string;
+  url: string;
+  headers: Array<{ name: string; value: string }>;
+  authentication: { type: AuthType; tokenURL?: string; scopes?: string[]; secrets?: string[] };
+  pagination?: { type: string; [key: string]: unknown };
+  maxRequests: number;
+  timeout: string;
+  maxRows: number;
+  maxResponseBytes: number;
+  maxRetries: number;
+  rateLimit?: { requestsPerSecond: number; burst?: number };
+  cacheTTL?: string;
+  allowedHosts: string[];
+  networkPolicy: string;
+  extraction: string;
+  fields: string[];
+  notices?: string[];
+}
+
+export interface ExplainResult {
+  plan?: ExecutionPlan;
+  error?: ExecutionError;
+}
+
+/** A difference between a connector and its rediscovered document (FR-051–FR-053). */
+export interface DiscoveryChange {
+  severity: 'breaking' | 'warning' | 'info';
+  capability?: string;
+  path?: string;
+  message: string;
+}
+
+export interface RediscoveryResult {
+  comparison: { changes: DiscoveryChange[]; breaking: number; added: string[] };
+  newCapabilities: Capability[];
+  discovery?: Connector['discovery'];
+  diagnostics?: Diagnostic[];
 }
 
 export interface ValidationResult {

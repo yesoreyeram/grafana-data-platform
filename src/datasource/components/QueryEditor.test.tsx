@@ -1,11 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Capability, Connector } from '../../shared/types';
 import type { DataSource } from '../datasource';
 import { StudioQuery } from '../types';
-import { QueryEditor } from './QueryEditor';
+import { parseQueryJSON, QueryEditor } from './QueryEditor';
 
 const capability = (id: string, extra: Partial<Capability> = {}): Capability => ({
   id,
@@ -78,5 +79,39 @@ describe('QueryEditor', () => {
     renderEditor({ operation: 'oldTickets', parameters: { status: 'open' } });
     expect(screen.getByText('Deprecated operation')).toBeInTheDocument();
     expect(screen.getByText(/Use “listTickets” instead/)).toBeInTheDocument();
+  });
+
+  it('edits the query as JSON and applies it on blur', async () => {
+    const { onChange, onRunQuery } = renderEditor({ operation: 'listTickets', parameters: { status: 'open' } });
+    await userEvent.click(screen.getByRole('radio', { name: 'JSON' }));
+    const box = screen.getByLabelText(/Query JSON/) as HTMLTextAreaElement;
+    expect(JSON.parse(box.value)).toEqual({ operation: 'listTickets', parameters: { status: 'open' } });
+    fireEvent.change(box, { target: { value: '{"operation":"listTickets","parameters":{"status":"closed"}}' } });
+    fireEvent.blur(box);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'listTickets', parameters: { status: 'closed' } })
+    );
+    expect(onRunQuery).toHaveBeenCalled();
+  });
+
+  it('rejects unknown operations in JSON mode', async () => {
+    const { onChange } = renderEditor({ operation: 'listTickets', parameters: { status: 'open' } });
+    await userEvent.click(screen.getByRole('radio', { name: 'JSON' }));
+    const box = screen.getByLabelText(/Query JSON/);
+    fireEvent.change(box, { target: { value: '{"operation":"nope"}' } });
+    fireEvent.blur(box);
+    expect(screen.getByText('Unknown operation "nope".')).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseQueryJSON', () => {
+  it('reports malformed input', () => {
+    expect(parseQueryJSON('[')).toHaveProperty('error');
+    expect(parseQueryJSON('[]')).toHaveProperty('error');
+    expect(parseQueryJSON('{"operation":1}')).toHaveProperty('error');
+    expect(parseQueryJSON('{"operation":"a","parameters":[]}')).toHaveProperty('error');
+    expect(parseQueryJSON('{"operation":"a","refId":"B"}')).toHaveProperty('error');
+    expect(parseQueryJSON('{"operation":"a"}')).toEqual({ operation: 'a', parameters: {} });
   });
 });

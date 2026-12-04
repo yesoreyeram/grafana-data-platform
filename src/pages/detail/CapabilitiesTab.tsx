@@ -436,6 +436,15 @@ function CapabilityEditor({
               }
             />
           </Field>
+          <Field label="Cache for" description="Reuse identical results per data source, up to 5m. Empty: no caching.">
+            <Input
+              id="pol-cache"
+              width={12}
+              placeholder="30s"
+              value={cap.policy?.cacheTTL ?? ''}
+              onChange={(e) => setPolicy({ cacheTTL: e.currentTarget.value || undefined })}
+            />
+          </Field>
         </Stack>
       </FieldSet>
 

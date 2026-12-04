@@ -20,6 +20,7 @@ import { connectorUrl, prefixRoute, ROUTES } from '../../constants';
 import { slugify } from '../../shared/connector';
 import { DiagnosticsList } from '../../shared/Diagnostics';
 import { download } from '../../shared/documents';
+import { ApiChanges } from './ApiChanges';
 import { useEditor } from './context';
 
 export function OverviewTab() {
@@ -91,6 +92,8 @@ export function OverviewTab() {
           <TagsInput tags={meta.tags ?? []} onChange={(tags) => setMeta({ tags })} width={50} />
         </Field>
       </FieldSet>
+
+      <ApiChanges />
 
       <FieldSet label="Lifecycle">
         <Text color="secondary" element="p">

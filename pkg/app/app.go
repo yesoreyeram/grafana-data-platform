@@ -473,28 +473,36 @@ func (a *App) validateDocument(w http.ResponseWriter, r *http.Request, _ caller)
 // ---- connectors ----
 
 type connectorSummary struct {
-	ID            string           `json:"id"`
-	Name          string           `json:"name"`
-	Description   string           `json:"description,omitempty"`
-	Tags          []string         `json:"tags,omitempty"`
-	Status        string           `json:"status"`
-	LatestVersion string           `json:"latestVersion,omitempty"`
-	Versions      []string         `json:"versions"`
-	Capabilities  int              `json:"capabilities"`
-	Auth          string           `json:"auth"`
-	DraftRevision int64            `json:"draftRevision"`
-	Valid         bool             `json:"valid"`
-	Diagnostics   spec.Diagnostics `json:"diagnostics,omitempty"`
-	UpdatedAt     time.Time        `json:"updatedAt"`
-	UpdatedBy     string           `json:"updatedBy,omitempty"`
-	CreatedAt     time.Time        `json:"createdAt"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Description   string   `json:"description,omitempty"`
+	Tags          []string `json:"tags,omitempty"`
+	Status        string   `json:"status"`
+	LatestVersion string   `json:"latestVersion,omitempty"`
+	Versions      []string `json:"versions"`
+	Capabilities  int      `json:"capabilities"`
+	// CapabilityIndex lists the enabled capabilities for search (FR-010).
+	CapabilityIndex []capabilityRef  `json:"capabilityIndex"`
+	Auth            string           `json:"auth"`
+	DraftRevision   int64            `json:"draftRevision"`
+	Valid           bool             `json:"valid"`
+	Diagnostics     spec.Diagnostics `json:"diagnostics,omitempty"`
+	UpdatedAt       time.Time        `json:"updatedAt"`
+	UpdatedBy       string           `json:"updatedBy,omitempty"`
+	CreatedAt       time.Time        `json:"createdAt"`
+}
+
+type capabilityRef struct {
+	ID   string   `json:"id"`
+	Name string   `json:"name"`
+	Tags []string `json:"tags,omitempty"`
 }
 
 func summarize(r *registry.Record, withDiags bool) connectorSummary {
 	s := connectorSummary{
 		ID: r.ID, Name: r.Name, Description: r.Description, Tags: r.Tags, Status: r.Status,
 		DraftRevision: r.DraftRevision, UpdatedAt: r.UpdatedAt, UpdatedBy: r.UpdatedBy, CreatedAt: r.CreatedAt,
-		Versions: []string{}, Auth: r.Draft.Connection.Authentication.Type,
+		Versions: []string{}, Auth: r.Draft.Connection.Authentication.Type, CapabilityIndex: []capabilityRef{},
 	}
 	for _, v := range r.Versions {
 		s.Versions = append(s.Versions, v.Version)
@@ -505,6 +513,7 @@ func summarize(r *registry.Record, withDiags bool) connectorSummary {
 	for _, cp := range r.Draft.Capabilities {
 		if cp.Enabled() {
 			s.Capabilities++
+			s.CapabilityIndex = append(s.CapabilityIndex, capabilityRef{ID: cp.ID, Name: cp.Name, Tags: cp.Tags})
 		}
 	}
 	d := spec.Validate(r.Draft)

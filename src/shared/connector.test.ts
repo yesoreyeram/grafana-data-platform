@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { bindingSources, pathPlaceholders } from '../pages/detail/CapabilitiesTab';
-import { matches } from '../pages/connectors/ConnectorsList';
-import { authSecretRefs, blankConnector, slugify, withCapability } from './connector';
+import { matches, matchingCapabilities } from '../pages/connectors/ConnectorsList';
+import { checklistSteps } from '../pages/connectors/GettingStarted';
+import { withNewCapabilities } from '../pages/detail/ApiChanges';
+import { authSecretRefs, blankCapability, blankConnector, slugify, withCapability } from './connector';
 import { ConnectorSummary } from './types';
 
 describe('connector helpers', () => {
@@ -59,9 +61,44 @@ describe('connector list filtering', () => {
     expect(matches(c, 'commerce', 'all')).toBe(true);
     expect(matches(c, 'billing', 'all')).toBe(false);
   });
+  it('matches capability names and tags', () => {
+    const withCaps = {
+      ...c,
+      capabilityIndex: [{ id: 'listInvoices', name: 'List invoices', tags: ['billing'] }],
+    } as ConnectorSummary;
+    expect(matches(withCaps, 'billing', 'all')).toBe(true);
+    expect(matchingCapabilities(withCaps, 'INVOICE')).toEqual(['List invoices']);
+    expect(matchingCapabilities(withCaps, '')).toEqual([]);
+  });
   it('filters by lifecycle group', () => {
     expect(matches(c, '', 'published')).toBe(true);
     expect(matches(c, '', 'draft')).toBe(false);
     expect(matches({ ...c, status: 'deprecated' }, '', 'retired')).toBe(true);
+  });
+});
+
+describe('getting started checklist', () => {
+  const draft = { id: 'orders', name: 'Orders', status: 'draft' } as ConnectorSummary;
+  it('starts with creating a connector', () => {
+    const steps = checklistSteps([], 0);
+    expect(steps.find((s) => !s.done)?.id).toBe('create');
+  });
+  it('moves on as connectors are published and data sources created', () => {
+    expect(checklistSteps([draft], 0).find((s) => !s.done)?.id).toBe('test');
+    const published = { ...draft, latestVersion: '1.0.0' };
+    expect(checklistSteps([published], 0).find((s) => !s.done)?.id).toBe('datasource');
+    expect(checklistSteps([published], 1).find((s) => !s.done)?.id).toBe('query');
+  });
+});
+
+describe('rediscovery', () => {
+  it('adds new operations disabled and skips existing ids', () => {
+    const existing = blankCapability('listOrders');
+    const base = { ...blankConnector('orders', 'Orders'), capabilities: [existing] };
+    const added = [{ ...existing, id: 'listRefunds', name: 'List refunds' }, existing];
+    const next = withNewCapabilities(base, added, { provider: 'openapi', version: '2.0.0' });
+    expect(next.capabilities.map((x) => x.id)).toEqual([existing.id, 'listRefunds']);
+    expect(next.capabilities[1].disabled).toBe(true);
+    expect(next.discovery?.version).toBe('2.0.0');
   });
 });

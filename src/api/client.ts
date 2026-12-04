@@ -10,8 +10,10 @@ import {
   Diagnostic,
   DiscoveryResult,
   Example,
+  ExplainResult,
   PreviewResult,
   PublishedVersion,
+  RediscoveryResult,
   StudioSettings,
   ValidationResult,
   VersionInfo,
@@ -96,18 +98,24 @@ export const api = {
       'GET',
       `/connectors/${encodeURIComponent(id)}/export?format=${format}${version ? `&version=${encodeURIComponent(version)}` : ''}`
     ),
-  preview: (
-    id: string,
-    body: {
-      definition?: Connector;
-      capabilityId: string;
-      parameters: Record<string, unknown>;
-      config: Record<string, unknown>;
-      secrets: Record<string, string>;
-      timeRange?: { from: string; to: string };
-    }
-  ) => request<PreviewResult>('POST', `/connectors/${encodeURIComponent(id)}/preview`, body),
+  preview: (id: string, body: PreviewBody) =>
+    request<PreviewResult>('POST', `/connectors/${encodeURIComponent(id)}/preview`, body),
+  /** Plans an execution without sending it; secrets are not needed. */
+  explain: (id: string, body: Omit<PreviewBody, 'secrets'>) =>
+    request<ExplainResult>('POST', `/connectors/${encodeURIComponent(id)}/explain`, { ...body, secrets: {} }),
+  /** Compares the connector with a fresh discovery of its document. */
+  rediscover: (id: string, source: { type: 'document'; content: string } | { type: 'url'; url: string }) =>
+    request<RediscoveryResult>('POST', `/connectors/${encodeURIComponent(id)}/rediscover`, { source }),
 };
+
+export interface PreviewBody {
+  definition?: Connector;
+  capabilityId: string;
+  parameters: Record<string, unknown>;
+  config: Record<string, unknown>;
+  secrets: Record<string, string>;
+  timeRange?: { from: string; to: string };
+}
 
 /** Minimal shape of a Grafana data source returned by /api/datasources. */
 export interface GrafanaDataSource {

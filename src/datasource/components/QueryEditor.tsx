@@ -7,10 +7,10 @@ import {
   Combobox,
   ComboboxOption,
   Field,
+  RadioButtonGroup,
   Stack,
   Text,
-  Toggletip,
-  IconButton,
+  TextArea,
   useStyles2,
 } from '@grafana/ui';
 
@@ -21,6 +21,48 @@ import { pruneUnknown, validateObject, withDefaults } from '../../shared/schema'
 
 type Props = QueryEditorProps<DataSource, StudioQuery, StudioOptions>;
 
+type Mode = 'builder' | 'json';
+
+const modeOptions: Array<{ label: string; value: Mode }> = [
+  { label: 'Builder', value: 'builder' },
+  { label: 'JSON', value: 'json' },
+];
+
+/** Serializes the part of a query the user edits as JSON. */
+export function queryToJSON(q: StudioQuery): string {
+  return JSON.stringify({ operation: q.operation ?? '', parameters: q.parameters ?? {} }, null, 2);
+}
+
+/**
+ * Parses edited JSON into an operation and parameters (FR-146). It returns
+ * an error message instead of throwing.
+ */
+export function parseQueryJSON(
+  text: string
+): { operation: string; parameters: Record<string, unknown> } | { error: string } {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch (e) {
+    return { error: `Invalid JSON: ${(e as Error).message}` };
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) {
+    return { error: 'The query must be a JSON object with "operation" and "parameters".' };
+  }
+  const { operation, parameters = {} } = v as { operation?: unknown; parameters?: unknown };
+  if (typeof operation !== 'string') {
+    return { error: '"operation" must be a string.' };
+  }
+  if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) {
+    return { error: '"parameters" must be an object.' };
+  }
+  const extra = Object.keys(v as object).filter((k) => k !== 'operation' && k !== 'parameters');
+  if (extra.length > 0) {
+    return { error: `Unknown keys: ${extra.join(', ')}. Only "operation" and "parameters" can be edited.` };
+  }
+  return { operation, parameters: parameters as Record<string, unknown> };
+}
+
 /**
  * The query editor is generated from the connector: the operation list comes
  * from its capabilities and the parameter controls from each capability's
@@ -29,6 +71,9 @@ type Props = QueryEditorProps<DataSource, StudioQuery, StudioOptions>;
 export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) {
   const styles = useStyles2(getStyles);
   const [dropped, setDropped] = useState<string[]>([]);
+  const [mode, setMode] = useState<Mode>('builder');
+  const [text, setText] = useState('');
+  const [jsonError, setJsonError] = useState<string>();
   const capabilities = datasource.capabilities();
   const cap = datasource.capability(query.operation);
   const params = useMemo(() => query.parameters ?? {}, [query.parameters]);
@@ -55,6 +100,30 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
     }
   };
 
+  const switchMode = (m: Mode) => {
+    if (m === 'json') {
+      setText(queryToJSON(query));
+      setJsonError(undefined);
+    }
+    setMode(m);
+  };
+
+  const applyJSON = () => {
+    const parsed = parseQueryJSON(text);
+    if ('error' in parsed) {
+      setJsonError(parsed.error);
+      return;
+    }
+    if (parsed.operation && !datasource.capability(parsed.operation)) {
+      setJsonError(`Unknown operation "${parsed.operation}".`);
+      return;
+    }
+    setJsonError(undefined);
+    const q = { ...query, operation: parsed.operation || undefined, parameters: parsed.parameters };
+    onChange(q);
+    run(q);
+  };
+
   const selectOperation = (id: string) => {
     const next = datasource.capability(id);
     // Keep parameters the new capability understands; report the rest.
@@ -64,6 +133,33 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
     onChange(q);
     run(q);
   };
+
+  if (mode === 'json') {
+    return (
+      <div className={styles.container}>
+        <Stack direction="row" justifyContent="flex-end">
+          <RadioButtonGroup size="sm" options={modeOptions} value={mode} onChange={switchMode} />
+        </Stack>
+        <Field
+          label="Query JSON"
+          htmlFor={`query-json-${query.refId}`}
+          description="Edit the operation and its parameters. Changes apply when the editor loses focus."
+          invalid={!!jsonError}
+          error={jsonError}
+        >
+          <TextArea
+            id={`query-json-${query.refId}`}
+            className={styles.json}
+            rows={Math.min(20, Math.max(6, text.split('\n').length + 1))}
+            value={text}
+            spellCheck={false}
+            onChange={(e) => setText(e.currentTarget.value)}
+            onBlur={applyJSON}
+          />
+        </Field>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.container}>
@@ -82,18 +178,10 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
           <Stack direction="row" gap={1} alignItems="center">
             {cap.output.format === 'timeseries' && <Badge text="Time series" color="blue" icon="chart-line" />}
             {cap.type === 'resource' && <Badge text="Lookup" color="purple" icon="list-ul" />}
-            <Toggletip
-              title="Query definition"
-              content={
-                <pre className={styles.raw}>
-                  {JSON.stringify({ operation: query.operation, parameters: params }, null, 2)}
-                </pre>
-              }
-            >
-              <IconButton name="brackets-curly" tooltip="Show query definition" />
-            </Toggletip>
           </Stack>
         )}
+        <div className={styles.grow} />
+        <RadioButtonGroup size="sm" options={modeOptions} value={mode} onChange={switchMode} />
       </Stack>
 
       {query.operation && !cap && (
@@ -140,5 +228,6 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
 const getStyles = (theme: GrafanaTheme2) => ({
   container: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   operation: css({ minWidth: 320, marginBottom: 0 }),
-  raw: css({ margin: 0, fontSize: theme.typography.sm.fontSize }),
+  grow: css({ flex: 1 }),
+  json: css({ fontFamily: theme.typography.fontFamilyMonospace }),
 });

@@ -247,6 +247,17 @@ func TestDiscoveryAndCreate(t *testing.T) {
 	if status, _ = h.call("Editor", http.MethodPost, "/connectors", fmt.Sprintf(`{"definition":%s}`, res.Draft)); status != http.StatusConflict {
 		t.Fatalf("duplicate create: %d, want 409", status)
 	}
+	status, body = h.call("Viewer", http.MethodGet, "/connectors", nil)
+	if status != http.StatusOK {
+		t.Fatalf("list: %d %s", status, body)
+	}
+	var list []connectorSummary
+	if err := json.Unmarshal(body, &list); err != nil || len(list) != 1 {
+		t.Fatalf("list: %v %s", err, body)
+	}
+	if len(list[0].CapabilityIndex) != list[0].Capabilities || list[0].Capabilities == 0 {
+		t.Errorf("capability index %+v does not match %d enabled capabilities", list[0].CapabilityIndex, list[0].Capabilities)
+	}
 }
 
 func TestOrgIDFromNamespace(t *testing.T) {
