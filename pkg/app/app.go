@@ -100,8 +100,12 @@ func (a *App) guard(minRole string, h handler) http.HandlerFunc {
 		c := caller{orgID: pc.OrgID}
 		if pc.User != nil {
 			c.login, c.role = pc.User.Login, pc.User.Role
+			if c.login == "" {
+				// Anonymous access has a role but no login.
+				c.login = "anonymous"
+			}
 		}
-		if c.orgID == 0 || c.login == "" {
+		if c.orgID == 0 || c.role == "" {
 			writeError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
