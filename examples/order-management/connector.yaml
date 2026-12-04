@@ -27,7 +27,7 @@ connection:
       description: Service token issued by the order platform.
       required: true
   healthCheck:
-    path: /health
+    capability: listOrders
 discovery:
   provider: openapi
   source: imported-specification

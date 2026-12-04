@@ -15,6 +15,7 @@ import (
 // is nullable so that missing values are represented explicitly.
 func ToFrame(refID string, res *execution.Result) (*data.Frame, error) {
 	frame := data.NewFrame(refID)
+	frame.RefID = refID
 	rows := res.Rows()
 	order := make([]int, rows)
 	for i := range order {

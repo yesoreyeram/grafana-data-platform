@@ -164,8 +164,11 @@ func (d *Datasource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequ
 	if err != nil {
 		return healthError(execution.AsError(err)), nil
 	}
-	return &backend.CheckHealthResult{Status: backend.HealthStatusOk,
-		Message: fmt.Sprintf("Connected to %s. Health check returned HTTP %d in %dms.", label, res.Stats.LastStatus, res.Stats.Duration.Milliseconds())}, nil
+	msg := fmt.Sprintf("Connected to %s. Health check returned HTTP %d in %dms.", label, res.Stats.LastStatus, res.Stats.Duration.Milliseconds())
+	if hc.Path != "" {
+		msg += " Credentials are verified only if " + hc.Path + " requires them."
+	}
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: msg}, nil
 }
 
 // healthProbe adds an internal capability for a health check path. It goes
