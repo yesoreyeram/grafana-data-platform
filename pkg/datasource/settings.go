@@ -28,6 +28,8 @@ type Settings struct {
 	// Timeout and MaxRows tighten the capability limits for this connection.
 	Timeout string `json:"timeout,omitempty"`
 	MaxRows int    `json:"maxRows,omitempty"`
+	// RequestsPerSecond adds or tightens the connector's rate limit.
+	RequestsPerSecond float64 `json:"requestsPerSecond,omitempty"`
 }
 
 // Query is the saved dashboard target. It references the capability by its
@@ -65,7 +67,10 @@ func loadSettings(s backend.DataSourceInstanceSettings) instanceConfig {
 			return instanceConfig{err: fmt.Errorf("the connector snapshot does not match its checksum; re-select the connector version")}
 		}
 	}
-	limits := execution.Limits{MaxRows: st.MaxRows}
+	if st.RequestsPerSecond < 0 || st.RequestsPerSecond > spec.MaxRequestsPerSecond {
+		return instanceConfig{err: fmt.Errorf("requests per second must be between 0 and %d", spec.MaxRequestsPerSecond)}
+	}
+	limits := execution.Limits{MaxRows: st.MaxRows, RequestsPerSecond: st.RequestsPerSecond}
 	if st.Timeout != "" {
 		d, err := time.ParseDuration(st.Timeout)
 		if err != nil || d <= 0 {
@@ -85,6 +90,6 @@ func loadSettings(s backend.DataSourceInstanceSettings) instanceConfig {
 	}
 	return instanceConfig{
 		connector: c,
-		conn:      execution.Connection{Config: config, Secrets: secrets, Limits: limits},
+		conn:      execution.Connection{ID: s.UID, Config: config, Secrets: secrets, Limits: limits},
 	}
 }

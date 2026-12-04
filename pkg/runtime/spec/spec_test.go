@@ -104,6 +104,21 @@ func TestValidationFindings(t *testing.T) {
 		"duplicate capability": {func(c *spec.Connector) { c.Capabilities[1].ID = c.Capabilities[0].ID }, "duplicate"},
 		"bad id":               {func(c *spec.Connector) { c.Metadata.ID = "Bad ID" }, "metadata.id"},
 		"wildcard field":       {func(c *spec.Connector) { c.Capabilities[0].Output.Fields[0].Source = "$.items[*].id" }, "single value"},
+		"oauth2 without token URL": {func(c *spec.Connector) {
+			c.Connection.Authentication = spec.Authentication{Type: spec.AuthOAuth2, ClientIDRef: "apiToken", ClientSecretRef: "apiToken"}
+		}, "tokenURL: is required"},
+		"oauth2 token URL with credentials": {func(c *spec.Connector) {
+			c.Connection.Authentication = spec.Authentication{Type: spec.AuthOAuth2, ClientIDRef: "apiToken", ClientSecretRef: "apiToken", TokenURL: "https://u:p@idp.example/token"}
+		}, "credentials"},
+		"oauth2 scope with spaces": {func(c *spec.Connector) {
+			c.Connection.Authentication = spec.Authentication{Type: spec.AuthOAuth2, ClientIDRef: "apiToken", ClientSecretRef: "apiToken", TokenURL: "/token", Scopes: []string{"a b"}}
+		}, "scope"},
+		"oauth2 undeclared secret": {func(c *spec.Connector) {
+			c.Connection.Authentication = spec.Authentication{Type: spec.AuthOAuth2, ClientIDRef: "clientId", ClientSecretRef: "apiToken", TokenURL: "/token"}
+		}, "undeclared secret"},
+		"rate limit zero":  {func(c *spec.Connector) { c.Connection.RateLimit = &spec.RateLimit{RequestsPerSecond: 0, Burst: 1} }, "requestsPerSecond"},
+		"burst too large":  {func(c *spec.Connector) { c.Connection.RateLimit = &spec.RateLimit{RequestsPerSecond: 1, Burst: 1000} }, "burst"},
+		"too many retries": {func(c *spec.Connector) { c.Capabilities[0].Policy.Retry = &spec.RetryPolicy{MaxRetries: 9} }, "maxRetries"},
 		"timeseries without time": {func(c *spec.Connector) {
 			c.Capabilities[0].Output.Format = spec.FormatTimeSeries
 			c.Capabilities[0].Output.Fields = c.Capabilities[0].Output.Fields[2:3]
@@ -140,4 +155,20 @@ func FuzzParse(f *testing.F) {
 		spec.Normalize(c)
 		_ = spec.Validate(c)
 	})
+}
+
+func TestOAuth2AndRateLimitAreValid(t *testing.T) {
+	c := load(t, "order-management/connector.yaml")
+	c.Connection.Secrets = append(c.Connection.Secrets, spec.Secret{Name: "clientId", Required: true}, spec.Secret{Name: "clientSecret", Required: true})
+	c.Connection.Authentication = spec.Authentication{Type: spec.AuthOAuth2, TokenURL: "https://idp.example/oauth/token",
+		ClientIDRef: "clientId", ClientSecretRef: "clientSecret", Scopes: []string{"orders.read"}}
+	c.Connection.RateLimit = &spec.RateLimit{RequestsPerSecond: 2.5}
+	c.Capabilities[0].Policy.Retry = &spec.RetryPolicy{MaxRetries: 0}
+	spec.Normalize(c)
+	if err := spec.Validate(c).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if c.Connection.Authentication.ClientAuthentication != spec.ClientAuthBasic || c.Connection.RateLimit.Burst != 1 {
+		t.Fatalf("defaults not applied: %+v %+v", c.Connection.Authentication, c.Connection.RateLimit)
+	}
 }

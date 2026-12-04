@@ -758,7 +758,8 @@ func (a *App) preview(w http.ResponseWriter, r *http.Request, c caller) error {
 		now := time.Now()
 		inv.TimeRange = execution.TimeRange{From: now.Add(-6 * time.Hour), To: now}
 	}
-	conn := execution.Connection{Config: req.Config, Secrets: req.Secrets, Limits: execution.Limits{MaxRows: previewRows}}
+	// Previews share one rate limit per organization and connector.
+	conn := execution.Connection{ID: fmt.Sprintf("preview:%d", c.orgID), Config: req.Config, Secrets: req.Secrets, Limits: execution.Limits{MaxRows: previewRows}}
 	res, err := a.executor.Execute(r.Context(), def, conn, inv)
 	a.audit(c, "preview.executed", def.Metadata.ID, "")
 	resp := previewResponse{OK: err == nil, Columns: []previewColumn{}, Stats: res.Stats, Notices: res.Notices, Format: res.Format}

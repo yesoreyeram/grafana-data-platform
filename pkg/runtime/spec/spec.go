@@ -46,6 +46,17 @@ type Connection struct {
 	HealthCheck    *HealthCheck       `json:"healthCheck,omitempty"`
 	// AllowedHosts optionally restricts destinations beyond the base URL host.
 	AllowedHosts []string `json:"allowedHosts,omitempty"`
+	// RateLimit bounds the request rate of each configured connection.
+	RateLimit *RateLimit `json:"rateLimit,omitempty"`
+}
+
+// RateLimit is a client-side token bucket shared by every execution of one
+// connection.
+type RateLimit struct {
+	// RequestsPerSecond is the sustained rate (may be fractional, e.g. 0.5).
+	RequestsPerSecond float64 `json:"requestsPerSecond"`
+	// Burst is the bucket size (default 1).
+	Burst int `json:"burst,omitempty"`
 }
 
 // Authentication types.
@@ -54,6 +65,14 @@ const (
 	AuthBearer = "bearer"
 	AuthAPIKey = "apiKey"
 	AuthBasic  = "basic"
+	// AuthOAuth2 is the OAuth 2.0 client credentials grant (RFC 6749 §4.4).
+	AuthOAuth2 = "oauth2ClientCredentials"
+)
+
+// OAuth 2.0 client authentication methods at the token endpoint.
+const (
+	ClientAuthBasic = "basic"
+	ClientAuthBody  = "body"
 )
 
 // Authentication declares how credentials are applied. It references
@@ -67,6 +86,19 @@ type Authentication struct {
 	Prefix      string `json:"prefix,omitempty"`
 	UsernameRef string `json:"usernameRef,omitempty"`
 	PasswordRef string `json:"passwordRef,omitempty"`
+
+	// TokenURL is the OAuth 2.0 token endpoint: an absolute https URL, or a
+	// path relative to the connection's baseURL.
+	TokenURL        string   `json:"tokenURL,omitempty"`
+	ClientIDRef     string   `json:"clientIdRef,omitempty"`
+	ClientSecretRef string   `json:"clientSecretRef,omitempty"`
+	Scopes          []string `json:"scopes,omitempty"`
+	// Audience is sent as the audience parameter when set (used by several
+	// identity providers).
+	Audience string `json:"audience,omitempty"`
+	// ClientAuthentication is basic (default, HTTP Basic) or body (form
+	// parameters).
+	ClientAuthentication string `json:"clientAuthentication,omitempty"`
 }
 
 // Secret declares a credential slot that a connection fills securely.
@@ -247,6 +279,16 @@ type Policy struct {
 	MaxRows          int    `json:"maxRows,omitempty"`
 	MaxResponseBytes int64  `json:"maxResponseBytes,omitempty"`
 	MaxRequests      int    `json:"maxRequests,omitempty"`
+	// Retry configures retries of transient failures. Nil uses the default
+	// (two retries).
+	Retry *RetryPolicy `json:"retry,omitempty"`
+}
+
+// RetryPolicy bounds retries of transient failures: connection errors and
+// HTTP 429, 502, 503 and 504. Retries never extend the execution deadline.
+type RetryPolicy struct {
+	// MaxRetries is the number of retries after the first attempt (0–3).
+	MaxRetries int `json:"maxRetries"`
 }
 
 // Capability returns the capability with the given ID.

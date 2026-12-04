@@ -3,6 +3,7 @@ package spec
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +23,11 @@ const (
 	MaxResponseBytes        = 20 << 20
 	DefaultMaxRequests      = 10
 	MaxRequests             = 50
+	DefaultMaxRetries       = 2
+	MaxRetries              = 3
+	MaxRequestsPerSecond    = 1000
+	MaxBurst                = 100
+	MaxScopes               = 32
 	MaxCapabilities         = 500
 	MaxFields               = 500
 )
@@ -119,6 +125,12 @@ func Normalize(c *Connector) {
 	}
 	if c.Connection.Authentication.Type == AuthAPIKey && c.Connection.Authentication.Header == "" {
 		c.Connection.Authentication.Header = "X-API-Key"
+	}
+	if c.Connection.Authentication.Type == AuthOAuth2 && c.Connection.Authentication.ClientAuthentication == "" {
+		c.Connection.Authentication.ClientAuthentication = ClientAuthBasic
+	}
+	if rl := c.Connection.RateLimit; rl != nil && rl.Burst == 0 {
+		rl.Burst = 1
 	}
 	cfg := c.Connection.Configuration
 	if cfg == nil {
@@ -329,6 +341,26 @@ func (v *validator) connection(c *Connector) {
 	case AuthBasic:
 		needSecret("usernameRef", auth.UsernameRef)
 		needSecret("passwordRef", auth.PasswordRef)
+	case AuthOAuth2:
+		needSecret("clientIdRef", auth.ClientIDRef)
+		needSecret("clientSecretRef", auth.ClientSecretRef)
+		v.tokenURL("connection.authentication.tokenURL", auth.TokenURL)
+		if len(auth.Scopes) > MaxScopes {
+			v.errorf("connection.authentication.scopes", "at most %d scopes are supported", MaxScopes)
+		}
+		for i, sc := range auth.Scopes {
+			if sc == "" || strings.ContainsAny(sc, " \t\r\n\"\\") {
+				v.errorf(fmt.Sprintf("connection.authentication.scopes[%d]", i), "must be a non-empty scope token without spaces or quotes")
+			}
+		}
+		if strings.ContainsAny(auth.Audience, "\r\n\x00") {
+			v.errorf("connection.authentication.audience", "must not contain control characters")
+		}
+		switch auth.ClientAuthentication {
+		case ClientAuthBasic, ClientAuthBody:
+		default:
+			v.errorf("connection.authentication.clientAuthentication", "must be basic or body")
+		}
 	default:
 		v.errorf("connection.authentication.type", "unsupported authentication type %q", auth.Type)
 	}
@@ -347,6 +379,42 @@ func (v *validator) connection(c *Connector) {
 		if h == "" || strings.ContainsAny(h, "/?#@ ") {
 			v.errorf(fmt.Sprintf("connection.allowedHosts[%d]", i), "must be a host name or host:port")
 		}
+	}
+	if rl := conn.RateLimit; rl != nil {
+		if rl.RequestsPerSecond <= 0 || rl.RequestsPerSecond > MaxRequestsPerSecond {
+			v.errorf("connection.rateLimit.requestsPerSecond", "must be greater than 0 and at most %d", MaxRequestsPerSecond)
+		}
+		if rl.Burst < 1 || rl.Burst > MaxBurst {
+			v.errorf("connection.rateLimit.burst", "must be between 1 and %d", MaxBurst)
+		}
+	}
+}
+
+// tokenURL accepts an absolute http(s) URL without credentials, query or
+// fragment, or a path relative to the base URL. Whether plain HTTP or a
+// private destination is reachable is decided by the network policy at run
+// time.
+func (v *validator) tokenURL(field, raw string) {
+	if raw == "" {
+		v.errorf(field, "is required for %s authentication", AuthOAuth2)
+		return
+	}
+	if strings.HasPrefix(raw, "/") {
+		v.checkPath(field, raw)
+		return
+	}
+	u, err := url.Parse(raw)
+	switch {
+	case err != nil || u.Host == "":
+		v.errorf(field, "must be an absolute URL or a path starting with /")
+	case u.Scheme != "https" && u.Scheme != "http":
+		v.errorf(field, "must use https")
+	case u.User != nil:
+		v.errorf(field, "must not contain credentials")
+	case u.RawQuery != "" || u.Fragment != "":
+		v.errorf(field, "must not contain a query string or fragment")
+	case u.Scheme == "http":
+		v.warnf(field, "uses plain HTTP; it only works where the operator allows HTTP")
 	}
 }
 
@@ -507,6 +575,9 @@ func (v *validator) capability(c *Connector, cp *Capability, path string) {
 		}
 		if pol.MaxRequests < 0 || pol.MaxRequests > MaxRequests {
 			v.errorf(pp+".maxRequests", "must be between 0 and %d", MaxRequests)
+		}
+		if pol.Retry != nil && (pol.Retry.MaxRetries < 0 || pol.Retry.MaxRetries > MaxRetries) {
+			v.errorf(pp+".retry.maxRetries", "must be between 0 and %d", MaxRetries)
 		}
 	}
 	if d := cp.Deprecated; d != nil && d.Replacement != "" {

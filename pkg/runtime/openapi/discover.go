@@ -265,8 +265,25 @@ func (d *discoverer) discoverAuth(c *spec.Connector, res *Result) {
 			secrets = []spec.Secret{{Name: "apiKey", Title: "API key", Description: clean(str(s["description"])), Required: true}}
 		case typ == "apiKey":
 			as.Detail = "API keys in " + str(s["in"]) + " are not supported; only headers are"
-		case typ == "oauth2" || typ == "openIdConnect":
-			as.Detail = typ + " is not supported yet; use a bearer token instead"
+		case typ == "oauth2":
+			flows, _ := s["flows"].(map[string]any)
+			cc, ok := d.deref(flows["clientCredentials"], 0)
+			if !ok {
+				as.Detail = "only the OAuth 2.0 client credentials flow is supported; use a bearer token instead"
+				break
+			}
+			tokenURL := str(cc["tokenUrl"])
+			if tokenURL == "" {
+				as.Detail = "the client credentials flow has no tokenUrl"
+				break
+			}
+			as.Supported, as.Detail = true, "OAuth 2.0 client credentials"
+			auth = &spec.Authentication{Type: spec.AuthOAuth2, TokenURL: tokenURL, ClientIDRef: "clientId", ClientSecretRef: "clientSecret",
+				Scopes: d.requiredScopes(name, cc)}
+			secrets = []spec.Secret{{Name: "clientId", Title: "Client ID", Required: true},
+				{Name: "clientSecret", Title: "Client secret", Description: clean(str(s["description"])), Required: true}}
+		case typ == "openIdConnect":
+			as.Detail = "OpenID Connect discovery is not supported; use OAuth 2.0 client credentials or a bearer token"
 		default:
 			as.Detail = "unsupported scheme"
 		}
@@ -284,6 +301,35 @@ func (d *discoverer) discoverAuth(c *spec.Connector, res *Result) {
 	if !chosen {
 		c.Connection.Authentication = spec.Authentication{Type: spec.AuthNone}
 	}
+}
+
+// requiredScopes returns the scopes that the document's security
+// requirements ask for with the named scheme, or every declared scope of the
+// flow when none are listed.
+func (d *discoverer) requiredScopes(scheme string, flow map[string]any) []string {
+	var scopes []string
+	if sec, ok := d.doc["security"].([]any); ok {
+		for _, req := range sec {
+			rm, _ := req.(map[string]any)
+			list, _ := rm[scheme].([]any)
+			for _, v := range list {
+				if s := str(v); s != "" && !slices.Contains(scopes, s) {
+					scopes = append(scopes, s)
+				}
+			}
+		}
+	}
+	if len(scopes) == 0 {
+		declared, _ := flow["scopes"].(map[string]any)
+		for k := range declared {
+			scopes = append(scopes, k)
+		}
+		sort.Strings(scopes)
+	}
+	if len(scopes) > spec.MaxScopes {
+		scopes = scopes[:spec.MaxScopes]
+	}
+	return scopes
 }
 
 // deref resolves local "#/..." references with a bounded depth.

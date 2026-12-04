@@ -40,6 +40,8 @@ type Error struct {
 	Message  string   `json:"message"`
 	Status   int      `json:"status,omitempty"`
 	Details  []string `json:"details,omitempty"`
+
+	retryAfter string // the upstream Retry-After header, if any
 }
 
 func (e *Error) Error() string {
@@ -116,9 +118,9 @@ func classifyStatus(status int, retryAfter string) *Error {
 		if retryAfter != "" {
 			msg += "; retry after " + retryAfter
 		}
-		return &Error{Category: CategoryRateLimit, Status: status, Message: msg}
+		return &Error{Category: CategoryRateLimit, Status: status, Message: msg, retryAfter: retryAfter}
 	case status >= 500:
-		return &Error{Category: CategoryUpstream, Status: status, Message: "the upstream API returned a server error"}
+		return &Error{Category: CategoryUpstream, Status: status, Message: "the upstream API returned a server error", retryAfter: retryAfter}
 	default:
 		return &Error{Category: CategoryUpstream, Status: status, Message: "the upstream API rejected the request"}
 	}

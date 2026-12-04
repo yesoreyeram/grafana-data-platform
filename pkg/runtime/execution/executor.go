@@ -3,7 +3,6 @@ package execution
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,10 +36,15 @@ type TimeRange struct {
 type Limits struct {
 	Timeout time.Duration
 	MaxRows int
+	// RequestsPerSecond adds or tightens the connector's rate limit.
+	RequestsPerSecond float64
 }
 
 // Connection is a configured instance of a connector.
 type Connection struct {
+	// ID identifies the connection (for example a data source UID). It
+	// scopes client-side rate limits.
+	ID string
 	// Config holds non-secret settings, including baseURL.
 	Config map[string]any
 	// Secrets holds decrypted credentials keyed by secret name. They are
@@ -78,6 +82,8 @@ type Stats struct {
 	Rows          int           `json:"rows"`
 	Duration      time.Duration `json:"durationNs"`
 	LastStatus    int           `json:"lastStatus,omitempty"`
+	Retries       int           `json:"retries,omitempty"`
+	Throttled     time.Duration `json:"throttledNs,omitempty"`
 	Phases        []Phase       `json:"phases"`
 }
 
@@ -111,6 +117,10 @@ type Executor struct {
 	metrics Recorder
 	tracer  trace.Tracer
 	now     func() time.Time
+
+	tokens    tokenCache
+	limiters  limiters
+	retryBase time.Duration
 }
 
 // Options configures an Executor.
@@ -121,6 +131,8 @@ type Options struct {
 	// Transport overrides the HTTP transport (tests only). When nil a
 	// policy-enforcing transport is created.
 	Transport http.RoundTripper
+	// RetryBaseDelay overrides the first retry backoff (tests only).
+	RetryBaseDelay time.Duration
 }
 
 // New creates an executor.
@@ -153,6 +165,11 @@ func New(opts Options) *Executor {
 		metrics: opts.Metrics,
 		tracer:  otel.Tracer("github.com/yesoreyeram/grafana-data-platform/runtime"),
 		now:     time.Now,
+
+		retryBase: opts.RetryBaseDelay,
+	}
+	if e.retryBase <= 0 {
+		e.retryBase = defaultRetryBase
 	}
 	e.client = &http.Client{Transport: transport, CheckRedirect: e.checkRedirect}
 	return e
@@ -203,6 +220,7 @@ type effectiveLimits struct {
 	maxRows          int
 	maxResponseBytes int64
 	maxRequests      int
+	maxRetries       int
 }
 
 func limitsFor(cp *spec.Capability, conn Limits) effectiveLimits {
@@ -211,6 +229,7 @@ func limitsFor(cp *spec.Capability, conn Limits) effectiveLimits {
 		maxRows:          spec.DefaultMaxRows,
 		maxResponseBytes: spec.DefaultMaxResponseBytes,
 		maxRequests:      spec.DefaultMaxRequests,
+		maxRetries:       spec.DefaultMaxRetries,
 	}
 	if p := cp.Policy; p != nil {
 		if d, err := time.ParseDuration(p.Timeout); err == nil && d > 0 {
@@ -224,6 +243,9 @@ func limitsFor(cp *spec.Capability, conn Limits) effectiveLimits {
 		}
 		if p.MaxRequests > 0 {
 			l.maxRequests = min(p.MaxRequests, spec.MaxRequests)
+		}
+		if p.Retry != nil {
+			l.maxRetries = max(0, min(p.Retry.MaxRetries, spec.MaxRetries))
 		}
 	}
 	if conn.Timeout > 0 && conn.Timeout < l.timeout {
@@ -245,6 +267,7 @@ type run struct {
 	config map[string]any
 	base   *url.URL
 	limits effectiveLimits
+	auth   Authenticator
 	res    *Result
 	phase  time.Time
 }
@@ -406,6 +429,10 @@ func (r *run) execute(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	r.auth, err = newAuthenticator(authContext{e: r.e, r: r, auth: r.c.Connection.Authentication, secrets: r.conn.Secrets, base: r.base})
+	if err != nil {
+		return err
+	}
 	r.mark("build_request")
 
 	extract, err := jsonpath.Compile(r.cp.Output.Extraction.Expression)
@@ -531,14 +558,53 @@ func (r *run) truncate(msg string) {
 	r.res.Notices = append(r.res.Notices, msg)
 }
 
+// do performs one logical request: it applies the rate limit and
+// credentials to each attempt, retries transient failures within the
+// deadline, and refreshes cached credentials once after a 401.
 func (r *run) do(ctx context.Context, u *url.URL, headers http.Header) ([]byte, error) {
+	reauthenticated := false
+	for attempt := 0; ; {
+		if err := r.waitForRate(ctx); err != nil {
+			return nil, err
+		}
+		h := headers.Clone()
+		if err := r.auth.Apply(ctx, h); err != nil {
+			return nil, err
+		}
+		body, err := r.attempt(ctx, u, h)
+		if err == nil {
+			return body, nil
+		}
+		xe := AsError(err)
+		if xe.Status == http.StatusUnauthorized && !reauthenticated && r.auth.Invalidate() {
+			reauthenticated = true
+			continue
+		}
+		if attempt >= r.limits.maxRetries || !retryable(xe) || ctx.Err() != nil {
+			return nil, xe
+		}
+		delay, ok := r.e.retryDelay(attempt, xe.retryAfter)
+		if !ok || !fitsDeadline(ctx, delay, r.e.now()) {
+			return nil, xe
+		}
+		attempt++
+		r.res.Stats.Retries++
+		r.e.logger.Debug("retrying request", "executionId", r.res.Stats.ExecutionID, "attempt", attempt,
+			"category", xe.Category, "status", xe.Status, "delayMs", delay.Milliseconds())
+		if err := sleep(ctx, delay); err != nil {
+			return nil, classifyTransport(err)
+		}
+	}
+}
+
+func (r *run) attempt(ctx context.Context, u *url.URL, headers http.Header) ([]byte, error) {
 	ctx, span := r.e.tracer.Start(ctx, "studio.http_request", trace.WithAttributes(attribute.String("http.host", u.Host)))
 	defer span.End()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, newError(CategoryConfiguration, "could not build the request")
 	}
-	req.Header = headers.Clone()
+	req.Header = headers
 	start := r.e.now()
 	r.res.Stats.Requests++
 	resp, err := r.e.client.Do(req)
@@ -711,55 +777,5 @@ func (r *run) buildHeaders() (http.Header, error) {
 		}
 		h.Set(name, s)
 	}
-	if err := applyAuth(h, r.c.Connection.Authentication, r.conn.Secrets); err != nil {
-		return nil, err
-	}
 	return h, nil
-}
-
-// applyAuth places credentials in headers. It is the only code path that
-// reads secret values.
-func applyAuth(h http.Header, a spec.Authentication, secrets map[string]string) error {
-	get := func(ref string) (string, error) {
-		v := secrets[ref]
-		if v == "" {
-			return "", newError(CategoryAuthentication, "the connection is missing the secret %q", ref)
-		}
-		if strings.ContainsAny(v, "\r\n\x00") {
-			return "", newError(CategoryAuthentication, "the secret %q contains invalid characters", ref)
-		}
-		return v, nil
-	}
-	switch a.Type {
-	case spec.AuthNone, "":
-		return nil
-	case spec.AuthBearer:
-		v, err := get(a.CredentialRef)
-		if err != nil {
-			return err
-		}
-		h.Set("Authorization", "Bearer "+v)
-	case spec.AuthAPIKey:
-		if spec.IsForbiddenHeader(a.Header) {
-			return newError(CategoryConfiguration, "header %q cannot carry an API key", a.Header)
-		}
-		v, err := get(a.CredentialRef)
-		if err != nil {
-			return err
-		}
-		h.Set(a.Header, a.Prefix+v)
-	case spec.AuthBasic:
-		user, err := get(a.UsernameRef)
-		if err != nil {
-			return err
-		}
-		pass, err := get(a.PasswordRef)
-		if err != nil {
-			return err
-		}
-		h.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(user+":"+pass)))
-	default:
-		return newError(CategoryConfiguration, "unsupported authentication type %q", a.Type)
-	}
-	return nil
 }

@@ -115,7 +115,7 @@ func TestDiscoverDeployments(t *testing.T) {
 	}
 	oauthWarned := false
 	for _, d := range res.Diagnostics {
-		if strings.Contains(d.Message, "oauth2") {
+		if strings.Contains(d.Message, "client credentials flow") {
 			oauthWarned = true
 		}
 	}
@@ -204,5 +204,38 @@ paths:
 	}
 	if hc := res.Draft.Connection.HealthCheck; hc == nil || hc.Path != "/healthz" {
 		t.Fatalf("health check = %+v, want path /healthz", hc)
+	}
+}
+
+func TestDiscoverOAuth2ClientCredentials(t *testing.T) {
+	doc := []byte(`openapi: 3.0.3
+info: {title: OAuth, version: "1"}
+servers: [{url: "https://api.example.com"}]
+security: [{oauth: [items.read]}]
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://login.example.com/oauth/token
+          scopes: {items.read: Read items, items.write: Write items}
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses: {"200": {description: ok}}
+`)
+	res, err := Discover(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := res.Draft.Connection.Authentication
+	if a.Type != spec.AuthOAuth2 || a.TokenURL != "https://login.example.com/oauth/token" || len(a.Scopes) != 1 || a.Scopes[0] != "items.read" {
+		t.Fatalf("authentication = %+v", a)
+	}
+	spec.Normalize(res.Draft)
+	if err := spec.Validate(res.Draft).Err(); err != nil {
+		t.Fatal(err)
 	}
 }
