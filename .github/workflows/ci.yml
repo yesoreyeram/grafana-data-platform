@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Format
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: Vet
+        run: go vet ./...
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+      - name: Test
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+      - name: Fuzz (smoke)
+        run: |
+          go test ./pkg/runtime/spec -run '^$' -fuzz FuzzParse -fuzztime 15s
+          go test ./pkg/runtime/jsonpath -run '^$' -fuzz FuzzCompile -fuzztime 15s
+          go test ./pkg/runtime/openapi -run '^$' -fuzz FuzzDiscover -fuzztime 15s
+      - name: Provisioning is up to date
+        run: go run ./cmd/genprovisioning | diff -u deploy/provisioning/datasources/datastudio.yaml -
+      - name: Vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-coverage
+          path: coverage.out
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run test:ci
+      - run: pnpm run build
+      - name: Audit production dependencies
+        # Reported, not blocking: current findings are in packages Grafana
+        # provides at runtime (react-router, i18next are webpack externals).
+        # See docs/security.md.
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level high
+
+  e2e:
+    name: End-to-end
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build plugin and demo API
+        run: make build build-mockapi GOOS=linux GOARCH=amd64
+      - name: Start Grafana
+        run: docker compose -f deploy/docker-compose.yaml up -d --build --wait
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run e2e
+      - name: Grafana logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yaml logs grafana | grep -i datastudio | tail -200
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+
+  package:
+    name: Package
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build && make build-backend-all
+      - name: Archive
+        run: |
+          cp -r dist yesoreyeram-datastudio-app
+          zip -qr yesoreyeram-datastudio-app.zip yesoreyeram-datastudio-app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yesoreyeram-datastudio-app
+          path: yesoreyeram-datastudio-app.zip
